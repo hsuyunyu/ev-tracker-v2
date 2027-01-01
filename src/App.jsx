@@ -9,9 +9,14 @@ import {
 } from './recurring';
 import { buildTypeMap } from './typeConfig';
 import { nowLocal } from './format';
+import { useMedia, WIDE } from './useMedia';
+import { ChartPie, HandCoins, House, List, MessageCircle } from 'lucide-react';
 
 import Login, { LoadingView } from './components/Login';
 import TabBar from './components/TabBar';
+import SideNav from './components/SideNav';
+import BrandMark from './components/BrandMark';
+import { Button, CARD, DarkAvatar } from './components/ui';
 import HomePage from './components/HomePage';
 import RecordsPage from './components/RecordsPage';
 import AnalyticsPage from './components/AnalyticsPage';
@@ -20,10 +25,13 @@ import AssistantSheet from './components/AssistantSheet';
 import { demoAssistant, firestoreAssistant } from './assistant';
 import AddRecordSheet from './components/AddRecordSheet';
 import RecordDetailSheet from './components/RecordDetailSheet';
-import SettlementSheet from './components/SettlementSheet';
+import SettlementPage from './components/SettlementPage';
 import MileageSheet from './components/MileageSheet';
 import RecurringSheet from './components/RecurringSheet';
 import AddRecurringSheet from './components/AddRecurringSheet';
+
+/** 分頁（設定不在列上，從右上角的頭像或側邊欄進去） */
+const TABS = [['home', House, '首頁'], ['records', List, '明細'], ['settle', HandCoins, '結算'], ['analytics', ChartPie, '圖表']];
 
 const THEME_BG = { light: '#F3F0E9', dark: '#1A1813' };
 
@@ -53,8 +61,14 @@ export default function App() {
   const assistant = useMemo(() => (demo ? demoAssistant() : householdId && user ? firestoreAssistant(householdId, user.uid) : null),
     [demo, householdId, user]);
 
-  const [tab, setTab]     = useState('home');
-  const [sheet, setSheet] = useState(null);   // null | 'settlement' | 'mileage' | 'recurring'
+  const [tab, setTab]     = useState('home');  // TABS 的 id，或 'settings'
+  const [beforeSettings, setBeforeSettings] = useState('home');   // 設定頁按返回要回哪一頁
+  const [sheet, setSheet] = useState(null);   // null | 'mileage' | 'recurring'
+  const mainRef = useRef(null);
+  // 寬螢幕分成左右兩欄；助理開著會佔掉一欄，要更寬才分
+  const isWide = useMedia(WIDE);
+  const isExtraWide = useMedia('(min-width: 1400px)');
+  const wide = assistantOpen ? isExtraWide : isWide;
 
   // 記錄頁月曆：顯示中的年月 + 選定日（放在這層，FAB 新增時才能帶入選定日）
   const [calYear,  setCalYear]  = useState(() => new Date().getFullYear());
@@ -334,88 +348,129 @@ export default function App() {
 
   const displayName = demo ? (settings.definedUsers[0] ?? '') : (user?.displayName ?? '');
   const detailRecord = detailId ? records.find(r => r.id === detailId) : null;
-  const changeTab = (t) => { setTab(t); window.scrollTo(0, 0); };
+  const name = displayName || settings.definedUsers?.[0] || '';
+  const initial = demo ? 'D' : (name || '?').trim().charAt(0).toUpperCase();
+  const changeTab = (t) => {
+    if (t === 'settings' && tab !== 'settings') setBeforeSettings(tab);
+    setTab(t);
+    setDetailId(null);
+    mainRef.current?.scrollTo(0, 0);
+  };
+  // 只有在記錄頁才沿用月曆選定的日期
+  const openAdd = () => setAddRecord(emptyRecord(undefined, tab === 'records' ? selectedDay : ''));
+  const badges = { home: dueItems.length, settle: pendingSettlement(settlements) ? 1 : 0 };
+  // 寬螢幕的明細頁自己分左右兩欄、各自捲動，單筆內容直接顯示在右邊
+  const splitRecords = wide && tab === 'records';
 
   return (
-    <div className="min-h-[100dvh] bg-ww-bg text-ww-ink">
+    <div className="flex h-full overflow-hidden bg-ww-bg text-ww-ink">
       <input ref={importInputRef} type="file" accept=".json" className="hidden" onChange={handleImport} />
 
-      <main className="max-w-app mx-auto px-[22px] pt-[env(safe-area-inset-top)]
-                       pb-[calc(96px+env(safe-area-inset-bottom))]">
-        {tab === 'home' && (
-          <HomePage
-            records={records} vehicles={vehicles} mileageLogs={mileageLogs}
-            dueItems={dueItems} balance={balance} settings={settings}
-            displayName={displayName} defaultVehicleId={defaultVehicleId}
-            onOpenSettlement={() => setSheet('settlement')}
-            onOpenRecurring={() => setSheet('recurring')}
-            onOpenMileage={() => setSheet('mileage')}
-            onOpenSettings={() => changeTab('settings')}
-            onOpenAssistant={() => setAssistantOpen(true)}
-            onQuickAdd={typeId => setAddRecord(emptyRecord(typeId))}
-            onOpenRecord={r => setDetailId(r.id)}
-            onSeeAllRecords={() => changeTab('records')}
-          />
-        )}
-
-        {tab === 'records' && (
-          <RecordsPage
-            records={records} vehicles={vehicles} settings={settings}
-            calYear={calYear} calMonth={calMonth}
-            selectedDay={selectedDay} onSelectDay={setSelectedDay}
-            onChangeMonth={(y, m) => { setCalYear(y); setCalMonth(m); setSelectedDay(''); }}
-            onOpenRecord={r => setDetailId(r.id)}
-          />
-        )}
-
-        {tab === 'analytics' && (
-          <AnalyticsPage
-            records={records} mileageLogs={mileageLogs} vehicles={vehicles}
-            settings={settings} defaultVehicleId={defaultVehicleId} darkMode={darkMode}
-          />
-        )}
-
-        {tab === 'settings' && (
-          <SettingsPage
-            settings={settings} records={records} vehicles={vehicles}
-            settlements={settlements} recurring={recurring} balance={balance}
-            displayName={displayName} demo={demo} inviteCode={inviteCode}
-            defaultVehicleId={defaultVehicleId}
-            appearance={appearance} onAppearance={setAppearance}
-            onSaveSettings={api.saveSettings}
-            onUpdateTypes={types => api.saveSettings({ definedTypes: types })}
-            onUpdateUsers={users => api.saveSettings({ definedUsers: users })}
-            onDeleteType={handleDeleteType}
-            onOpenSettlement={() => setSheet('settlement')}
-            onOpenRecurring={() => setSheet('recurring')}
-            onImportClick={() => importInputRef.current?.click()}
-            importing={importing}
-            onSignOut={handleSignOut}
-          />
-        )}
-      </main>
-
-      <TabBar
-        tab={tab} onChange={changeTab} dueCount={dueItems.length}
-        // 只有在記錄頁才沿用月曆選定的日期
-        onAdd={() => setAddRecord(emptyRecord(undefined, tab === 'records' ? selectedDay : ''))}
+      <SideNav
+        items={TABS} current={tab} badges={badges} onChange={changeTab} onAdd={openAdd}
+        onAssistant={() => setAssistantOpen(o => !o)} assistantOpen={assistantOpen}
+        name={name} initial={initial} demo={demo}
       />
+
+      <div className="relative flex h-full min-w-0 flex-1 flex-col">
+        {/* 手機的頁首；平板與電腦的帳本名、助理、設定在側邊欄，標題由每一頁自己畫 */}
+        {tab !== 'settings' && (
+          <header className="flex items-center gap-2.5 px-5 pb-3 pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.75rem))] md:hidden">
+            <BrandMark size={30} />
+            <h1 className="text-[18px] font-medium">WattWise</h1>
+            {demo && <span className="rounded-full bg-ww-seg px-2 py-0.5 text-[12px] text-ww-ink2">範例</span>}
+            <button type="button" onClick={() => setAssistantOpen(true)} aria-label="WattWise 助理"
+              className="ml-auto flex h-11 w-11 items-center justify-center rounded-ww-inner bg-ww-seg text-ww-ink2 active:opacity-70">
+              <MessageCircle size={21} aria-hidden />
+            </button>
+            <button type="button" onClick={() => changeTab('settings')} aria-label="設定"
+              className="flex h-11 w-11 items-center justify-center rounded-ww-inner bg-ww-seg active:opacity-70">
+              <DarkAvatar initial={initial} size={28} fontSize={12} />
+            </button>
+          </header>
+        )}
+
+        <main ref={mainRef} className={`min-h-0 flex-1 overflow-x-hidden ${splitRecords ? 'overflow-hidden'
+          : 'overflow-y-auto pb-[calc(6.5rem+env(safe-area-inset-bottom))] md:pb-10'}`}>
+          <div className={splitRecords ? 'h-full'
+            : `px-5 md:mx-auto md:px-8 ${tab === 'settings' ? 'md:max-w-2xl' : 'md:max-w-6xl'}`}>
+            {tab === 'home' && (
+              <HomePage
+                records={records} vehicles={vehicles} mileageLogs={mileageLogs}
+                dueItems={dueItems} balance={balance} settings={settings}
+                displayName={displayName} defaultVehicleId={defaultVehicleId} wide={wide}
+                onOpenSettlement={() => changeTab('settle')}
+                onOpenRecurring={() => setSheet('recurring')}
+                onOpenMileage={() => setSheet('mileage')}
+                onQuickAdd={typeId => setAddRecord(emptyRecord(typeId))}
+                onOpenRecord={r => setDetailId(r.id)}
+                onSeeAllRecords={() => changeTab('records')}
+              />
+            )}
+
+            {tab === 'records' && (
+              <RecordsPage
+                records={records} vehicles={vehicles} settings={settings}
+                calYear={calYear} calMonth={calMonth}
+                selectedDay={selectedDay} onSelectDay={setSelectedDay}
+                onChangeMonth={(y, m) => { setCalYear(y); setCalMonth(m); setSelectedDay(''); }}
+                wide={wide} openId={detailId}
+                onOpenRecord={r => setDetailId(r.id)}
+                onEdit={setEditRecord} onDelete={handleDeleteRecord}
+              />
+            )}
+
+            {tab === 'settle' && (
+              <SettlementPage
+                records={records} settlements={settlements} settings={settings} wide={wide}
+                onCreate={handleCreateSettlement}
+                onMarkSettled={s => api.update('settlements', s.id, { settledAt: todayLocal() })}
+                onDelete={handleDeleteSettlement}
+              />
+            )}
+
+            {tab === 'analytics' && (
+              <AnalyticsPage
+                records={records} mileageLogs={mileageLogs} vehicles={vehicles} wide={wide}
+                settings={settings} defaultVehicleId={defaultVehicleId} darkMode={darkMode}
+                onOpenRecord={r => setDetailId(r.id)}
+              />
+            )}
+
+            {tab === 'settings' && (
+              <SettingsPage
+                settings={settings} records={records} vehicles={vehicles}
+                settlements={settlements} recurring={recurring} balance={balance}
+                displayName={displayName} demo={demo} inviteCode={inviteCode}
+                defaultVehicleId={defaultVehicleId}
+                appearance={appearance} onAppearance={setAppearance}
+                onSaveSettings={api.saveSettings}
+                onUpdateTypes={types => api.saveSettings({ definedTypes: types })}
+                onUpdateUsers={users => api.saveSettings({ definedUsers: users })}
+                onDeleteType={handleDeleteType}
+                onOpenSettlement={() => changeTab('settle')}
+                onOpenRecurring={() => setSheet('recurring')}
+                onImportClick={() => importInputRef.current?.click()}
+                importing={importing}
+                onSignOut={handleSignOut}
+                onBack={() => changeTab(beforeSettings)}
+                onScrollTop={() => mainRef.current?.scrollTo(0, 0)}
+              />
+            )}
+          </div>
+        </main>
+
+        <div className="md:hidden">
+          <TabBar items={TABS} current={TABS.findIndex(([id]) => id === tab)} badges={badges}
+            onChange={changeTab} onAdd={openAdd} />
+        </div>
+      </div>
 
       {assistantOpen && assistant && (
         <AssistantSheet assistant={assistant} allowed={demo || ownerUid === user?.uid} onClose={() => setAssistantOpen(false)} />
       )}
 
       {/* Sheets（對應 iOS 的 .sheet） */}
-
-      {sheet === 'settlement' && (
-        <SettlementSheet
-          records={records} settlements={settlements} settings={settings}
-          onClose={() => setSheet(null)}
-          onCreate={handleCreateSettlement}
-          onMarkSettled={s => api.update('settlements', s.id, { settledAt: todayLocal() })}
-          onDelete={handleDeleteSettlement}
-        />
-      )}
 
       {sheet === 'mileage' && (
         <MileageSheet
@@ -450,7 +505,7 @@ export default function App() {
         />
       )}
 
-      {detailRecord && (
+      {detailRecord && !splitRecords && (
         <RecordDetailSheet
           record={detailRecord} type={typeMap[detailRecord.type]}
           onClose={() => setDetailId(null)}
@@ -478,23 +533,18 @@ export default function App() {
 
 function NoHousehold({ state, onRetry, onSignOut }) {
   return (
-    <div className="min-h-[100dvh] flex items-center justify-center bg-ww-bg px-[22px]">
-      <div className="max-w-sm w-full bg-ww-card border border-ww-line rounded-ww-lg p-7 text-center">
-        <div className="text-[18px] font-bold text-ww-ink mb-2">
+    <div className="flex min-h-full items-center justify-center bg-ww-bg px-5">
+      <div className={`w-full max-w-sm p-6 text-center ${CARD}`}>
+        <div className="mb-2 text-[18px] font-bold text-ww-ink">
           {state === 'error' ? '帳本讀取失敗' : '尚未加入帳本'}
         </div>
-        <p className="text-[14px] text-ww-ink2 leading-relaxed mb-5">
+        <p className="mb-5 text-[14px] leading-relaxed text-ww-ink2">
           {state === 'error'
             ? '無法讀取帳本資料，請檢查網路後重試。'
             : '這個 Google 帳號還沒有家庭帳本。請先在 WattWise App 建立帳本或用邀請碼加入，網頁版才能同步同一份資料。'}
         </p>
-        <button onClick={onRetry}
-          className="w-full bg-ww-brand text-white py-3.5 rounded-ww-inner text-[14px] font-bold mb-2">
-          重新載入
-        </button>
-        <button onClick={onSignOut} className="w-full text-ww-sub py-2 text-[14px]">
-          切換帳號
-        </button>
+        <Button onClick={onRetry} className="w-full">重新載入</Button>
+        <button type="button" onClick={onSignOut} className="mt-2 w-full py-2 text-[14px] text-ww-sub">切換帳號</button>
       </div>
     </div>
   );

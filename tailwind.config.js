@@ -30,6 +30,7 @@ export default {
           greenbg:    'rgb(var(--ww-greenbg) / <alpha-value>)',
           greenline:  'rgb(var(--ww-greenline) / <alpha-value>)',
           greentitle: 'rgb(var(--ww-greentitle) / <alpha-value>)',
+          deep:       'rgb(var(--ww-deep) / <alpha-value>)',
 
           // 品牌 / 分類色（固定，不隨主題變動）
           brand:      '#6E9266',
@@ -42,20 +43,17 @@ export default {
         },
       },
       borderRadius: {
-        // 對應 iOS WWRadius
-        'ww-lg':    '26px',
-        'ww-list':  '18px',
+        // 和罐罐帳同一組圓角：大卡與面板 32、卡片 24、清單群組 20、按鈕與列 16、小方塊 14
+        'ww-lg':    '32px',
+        'ww-card':  '24px',
+        'ww-list':  '20px',
         'ww-sm':    '16px',
         'ww-inner': '14px',
-        'ww-sheet': '30px',
+        'ww-sheet': '32px',
       },
       fontFamily: {
         // 對應 SwiftUI 的 .system(design: .rounded)；非 Apple 裝置退回系統字
         rounded: ['ui-rounded', '"SF Pro Rounded"', 'system-ui', '-apple-system', 'sans-serif'],
-      },
-      maxWidth: {
-        // App 版面的欄寬：手機滿版，桌機置中成一欄
-        app: '520px',
       },
     },
   },

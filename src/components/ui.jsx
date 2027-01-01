@@ -1,27 +1,45 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, ChevronDown, ChevronRight } from 'lucide-react';
-import { monoOf } from '../format';
+import { Check, ChevronDown, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { TypeIcon } from '../typeConfig';
 
 /**
- * 共用 UI 元件 —— 對應 iOS 各 View 重複出現的樣式
- *（底部 sheet、欄位卡、分段控制、開關、單字圖示、頭像、篩選 chip）。
+ * 共用 UI 元件。版面、間距與圓角和罐罐帳（~/Projects/cancan 的 src/ui.jsx）對齊，顏色用 WattWise 自己的。
  */
 
-// MARK: - Sheet（對應 SwiftUI .sheet）
+/** 白底卡片：大圓角、沒有框線、很淡的陰影 */
+export const CARD = 'rounded-ww-lg bg-ww-card shadow-[0_1px_2px_rgba(33,29,23,.06)]';
+
+// MARK: - Sheet
 
 const sheetStack = [];
 
 /**
- * 底部 sheet：手機由下往上滑出、上緣圓角 30；桌機置中成一張卡。
- * `tall` 對應 iOS 的 .large detent（表單類），否則依內容高度（.medium）。
+ * 鍵盤打開時，畫面上真正看得到的那一塊（visualViewport）；鍵盤收起來時是 null。
+ * iPhone 的鍵盤不會讓 fixed 的東西變矮，面板底部的欄位會被蓋住，所以面板照這個縮。
  */
-export function Sheet({ onClose, children, footer, tall = false }) {
+function useKeyboardViewport() {
+  const [view, setView] = useState(null);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return undefined;
+    const update = () => setView(window.innerHeight - vv.height > 80 ? { top: vv.offsetTop, height: vv.height } : null);
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    update();
+    return () => { vv.removeEventListener('resize', update); vv.removeEventListener('scroll', update); };
+  }, []);
+  return view;
+}
+
+/** 從底部滑上來的面板，高度依內容；平板與電腦是畫面中間的視窗。 */
+export function Sheet({ onClose, children }) {
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
+  const body = useRef(null);
+  const keyboard = useKeyboardViewport();
 
   useEffect(() => {
     sheetStack.push(closeRef);
-    document.documentElement.style.overflow = 'hidden';
     // 疊了多層 sheet 時，Esc 只關最上面那一層
     const onKey = (e) => {
       if (e.key === 'Escape' && sheetStack[sheetStack.length - 1] === closeRef) closeRef.current?.();
@@ -29,35 +47,43 @@ export function Sheet({ onClose, children, footer, tall = false }) {
     window.addEventListener('keydown', onKey);
     return () => {
       sheetStack.splice(sheetStack.indexOf(closeRef), 1);
-      if (sheetStack.length === 0) document.documentElement.style.overflow = '';
       window.removeEventListener('keydown', onKey);
     };
   }, []);
 
+  // 鍵盤打開、面板縮好之後，把正在打字的欄位捲到看得見的地方
+  useEffect(() => {
+    const field = document.activeElement;
+    if (keyboard && field && body.current?.contains(field)) field.scrollIntoView({ block: 'center' });
+  }, [keyboard]);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-6"
+      style={keyboard ? { top: keyboard.top, height: keyboard.height, bottom: 'auto' } : undefined}>
       <div className="ww-sheet-backdrop absolute inset-0 bg-black/45" onClick={onClose} />
       <div
         role="dialog" aria-modal="true"
-        className={`ww-sheet-panel relative w-full max-w-app bg-ww-bg flex flex-col overflow-hidden
-                    rounded-t-ww-sheet sm:rounded-ww-sheet shadow-2xl
-                    max-h-[94dvh] sm:max-h-[88vh] ${tall ? 'h-[94dvh] sm:h-[88vh]' : ''}`}
+        style={keyboard ? { maxHeight: keyboard.height - 12 } : undefined}
+        className="ww-sheet-panel relative flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-ww-sheet
+                   bg-ww-bg shadow-2xl md:max-h-[88dvh] md:max-w-lg md:rounded-ww-sheet"
       >
         {/* 只能上下捲：overflow-y 設成 auto 時瀏覽器會把 x 也變成 auto，內容稍微超出就整片能左右晃，手機上很明顯 */}
-        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y">{children}</div>
-        {footer}
+        <div ref={body} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y">{children}</div>
       </div>
     </div>
   );
 }
 
-/** sheet 頂部導覽列：左（取消/關閉）· 標題 · 右（儲存） */
-export function SheetNav({ title, left, right }) {
+/** 面板的標題列，捲動時固定在上面：左（沒給就是 ✕）· 標題 · 右（儲存） */
+export function SheetNav({ title, left, right, onClose }) {
   return (
-    <div className="sticky top-0 z-10 bg-ww-bg grid grid-cols-[1fr_auto_1fr]
-                    items-center px-[22px] pt-[18px] pb-2.5">
-      <div className="justify-self-start">{left}</div>
-      <div className="text-[16px] font-bold text-ww-ink">{title}</div>
+    <div className="sticky top-0 z-10 grid grid-cols-[1fr_auto_1fr] items-center bg-ww-bg px-5 pb-2 pt-4">
+      <div className="justify-self-start">
+        {left ?? (
+          <button type="button" onClick={onClose} aria-label="關閉" className="-m-2 p-2 text-ww-sub"><X size={22} /></button>
+        )}
+      </div>
+      <h2 className="text-[16px] font-medium text-ww-ink">{title}</h2>
       <div className="justify-self-end">{right}</div>
     </div>
   );
@@ -67,8 +93,8 @@ export function NavButton({ children, onClick, strong = false, disabled = false 
   return (
     <button
       type="button" onClick={onClick} disabled={disabled}
-      className={`text-[15px] py-1 transition-opacity ${strong ? 'font-bold' : 'font-medium'} ${
-        disabled ? 'text-ww-faint' : 'text-ww-brand active:opacity-60'
+      className={`py-1 text-[15px] transition-opacity ${
+        disabled ? 'text-ww-faint' : strong ? 'font-semibold text-ww-brand active:opacity-60' : 'text-ww-sub active:opacity-60'
       }`}
     >
       {children}
@@ -76,14 +102,34 @@ export function NavButton({ children, onClick, strong = false, disabled = false 
   );
 }
 
+/** 一般的按鈕。primary 綠底、dark 深底、soft 淡底、danger 紅字 */
+export function Button({ variant = 'primary', className = '', ...props }) {
+  const styles = {
+    primary: 'bg-ww-brand text-white active:bg-ww-brandhover disabled:bg-ww-line2 disabled:text-ww-sub',
+    dark: 'bg-ww-ink text-ww-bg active:opacity-85 disabled:opacity-40',
+    soft: 'bg-ww-seg text-ww-ink2 active:opacity-70 disabled:opacity-40',
+    danger: 'border border-ww-danger/25 bg-ww-card text-ww-danger active:opacity-70 disabled:opacity-40',
+  };
+  return (
+    <button type="button" {...props}
+      className={`flex min-h-12 items-center justify-center gap-1.5 rounded-ww-sm px-4 text-[15px] font-semibold
+                  transition-colors ${styles[variant]} ${className}`} />
+  );
+}
+
+/** 選項的膠囊：選中是深底 */
+export const chipClass = (active) => `inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5
+  text-[14px] transition-colors ${active ? 'border-ww-ink bg-ww-ink text-ww-bg' : 'border-ww-line bg-ww-card text-ww-ink2'}`;
+
+export function Chip({ active, className = '', ...props }) {
+  return <button type="button" aria-pressed={active} {...props} className={`${chipClass(active)} disabled:opacity-40 ${className}`} />;
+}
+
 // MARK: - 卡片 / 列
 
-export function Card({ children, className = '', radius = 16, border = true, padX = true }) {
+export function Card({ children, className = '', padX = true }) {
   return (
-    <div
-      className={`bg-ww-card ${border ? 'border border-ww-line' : ''} ${padX ? 'px-4' : ''} ${className}`}
-      style={{ borderRadius: radius }}
-    >
+    <div className={`rounded-ww-list bg-ww-card ${padX ? 'px-4' : ''} ${className}`}>
       {children}
     </div>
   );
@@ -91,33 +137,45 @@ export function Card({ children, className = '', radius = 16, border = true, pad
 
 export const Divider = () => <div className="h-px bg-ww-line3" />;
 
-/** 區塊小標（設定頁、表單），對應 iOS section() 的標題 */
-export function SectionLabel({ children, size = 11 }) {
-  return (
-    <div className="px-1 font-bold text-ww-sub tracking-[0.5px]" style={{ fontSize: size }}>
-      {children}
-    </div>
-  );
+/** 區塊小標（設定頁、表單） */
+export function SectionLabel({ children }) {
+  return <div className="px-1 text-[13px] font-semibold text-ww-sub">{children}</div>;
 }
 
-export function Section({ title, children, radius = 16, gap = 7, footnote }) {
+export function Section({ title, children, footnote }) {
   return (
-    <div className="flex flex-col" style={{ gap }}>
+    <section className="flex flex-col gap-1.5">
       <SectionLabel>{title}</SectionLabel>
-      <Card radius={radius}>{children}</Card>
-      {footnote && <p className="px-1 pt-0.5 text-[11.5px] text-ww-faint">{footnote}</p>}
-    </div>
+      <Card>{children}</Card>
+      {footnote && <p className="px-1 pt-0.5 text-[12px] text-ww-sub">{footnote}</p>}
+    </section>
   );
 }
 
-/** 設定頁的點擊列：標籤 + 值 + 箭頭 */
-export function TapRow({ label, value, valueClass = 'text-ww-sub', chevron = true, onClick }) {
+/** 清單群組：一張白卡，裡面放 TapRow */
+export function Group({ title, children, footnote }) {
+  return (
+    <section>
+      <div className="mb-1.5"><SectionLabel>{title}</SectionLabel></div>
+      <div className="overflow-hidden rounded-ww-list bg-ww-card [&>*+*]:border-t [&>*+*]:border-ww-line3">{children}</div>
+      {footnote && <p className="px-1 pt-1.5 text-[12px] text-ww-sub">{footnote}</p>}
+    </section>
+  );
+}
+
+/** 設定頁的一列：圖示方塊 + 標題 + 下面一行現在的值 + 箭頭 */
+export function TapRow({ icon: Icon, label, value, valueClass = 'text-ww-sub', chevron = true, onClick }) {
   return (
     <button type="button" onClick={onClick}
-      className="w-full flex items-center gap-2 py-[13px] text-left active:opacity-60">
-      <span className="text-[14px] text-ww-ink shrink-0">{label}</span>
-      <span className={`ml-auto min-w-0 truncate text-[13px] ${valueClass}`}>{value}</span>
-      {chevron && <ChevronRight size={14} strokeWidth={2.6} className="text-ww-faint shrink-0" />}
+      className="flex min-h-[58px] w-full items-center gap-3 px-3.5 py-2 text-left active:bg-ww-seg/50">
+      <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-ww-greenbg text-ww-brand">
+        <Icon size={18} aria-hidden />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-medium text-ww-ink">{label}</span>
+        {value && <span className={`block truncate text-[12px] ${valueClass}`}>{value}</span>}
+      </span>
+      {chevron && <ChevronRight size={16} className="shrink-0 text-ww-faint" aria-hidden />}
     </button>
   );
 }
@@ -145,14 +203,14 @@ export function Toggle({ on, onChange, label }) {
 /** 分段控制：options = [[value, label]] */
 export function Segmented({ options, value, onChange, padX = 11 }) {
   return (
-    <div className="inline-flex gap-[3px] p-[3px] bg-ww-seg rounded-[10px]">
+    <div className="inline-flex gap-[3px] rounded-xl bg-ww-seg p-[3px]">
       {options.map(([v, l]) => {
         const active = v === value;
         return (
           <button
             key={v} type="button" onClick={() => onChange(v)}
-            className={`py-[6px] rounded-[7px] text-[12px] font-semibold whitespace-nowrap transition-colors ${
-              active ? 'bg-ww-seg2 text-ww-ink shadow-[0_1px_1px_rgba(0,0,0,.08)]' : 'text-ww-sub'
+            className={`min-h-8 rounded-[9px] text-[13px] whitespace-nowrap transition-colors ${
+              active ? 'bg-ww-seg2 font-semibold text-ww-ink shadow-sm' : 'text-ww-sub'
             }`}
             style={{ paddingLeft: padX, paddingRight: padX }}
           >
@@ -179,18 +237,15 @@ export function StepButton({ children, onClick, size = 30 }) {
 
 // MARK: - 圖示 / 頭像
 
-/** 類型單字圖示：圓角方塊 + 標籤首字，底色為類型色 12% */
-export function MonoTile({ type, size = 44, radius = 14, fontSize = 17, dim = false, alpha = '1F' }) {
+/** 類型的方形小圖示：淡色底、類型色的線條圖示 */
+export function TypeTile({ type, size = 40, dim = false }) {
   const color = type?.color ?? '#8C8579';
   return (
     <span
-      className={`flex items-center justify-center font-bold shrink-0 ${dim ? 'bg-ww-seg text-ww-faint' : ''}`}
-      style={{
-        width: size, height: size, borderRadius: radius, fontSize,
-        ...(dim ? {} : { backgroundColor: color + alpha, color }),
-      }}
+      className={`flex shrink-0 items-center justify-center ${dim ? 'bg-ww-seg text-ww-faint' : ''}`}
+      style={{ width: size, height: size, borderRadius: Math.round(size * 0.325), ...(dim ? {} : { backgroundColor: color + '26', color }) }}
     >
-      {monoOf(type)}
+      <TypeIcon icon={type?.icon ?? 'doc.text.fill'} size={Math.round(size * 0.5)} />
     </span>
   );
 }
@@ -201,8 +256,8 @@ const AVATAR_COLORS = [
   '#FF9500', '#D4A200', '#34C759', '#30B0C7', '#32ADE6',
 ];
 
-/** 使用者頭像：名稱首字，顏色由名稱決定（同一個人永遠同色） */
-export function UserAvatar({ name, size = 30 }) {
+/** 使用者頭像：名稱首字，顏色由名稱決定（同一個人永遠同色）。solid：放在深色卡上時用實色底 */
+export function UserAvatar({ name, size = 30, solid = false }) {
   const s = String(name ?? '').trim();
   let h = 0;
   for (const ch of s) h = (h * 31 + ch.codePointAt(0)) >>> 0;
@@ -210,7 +265,7 @@ export function UserAvatar({ name, size = 30 }) {
   return (
     <span
       className="rounded-full flex items-center justify-center font-semibold font-rounded shrink-0"
-      style={{ width: size, height: size, fontSize: size * 0.42, backgroundColor: color + '33', color }}
+      style={{ width: size, height: size, fontSize: size * 0.42, backgroundColor: solid ? color : color + '33', color: solid ? '#fff' : color }}
     >
       {s ? s.charAt(0).toUpperCase() : '?'}
     </span>
@@ -233,15 +288,10 @@ export function DarkAvatar({ initial, size = 40, fontSize = 15 }) {
 
 export function FilterChip({ label, active, icon }) {
   return (
-    <span className={`inline-flex items-center gap-[5px] px-[13px] py-[7px] rounded-full border
-                      text-[13px] font-medium whitespace-nowrap ${
-      active
-        ? 'bg-ww-brand/[0.12] border-ww-brand/30 text-ww-brand'
-        : 'bg-ww-card border-ww-line2 text-ww-ink2'
-    }`}>
+    <span className={`${chipClass(active)} !text-[13px]`}>
       {icon}
       {label}
-      <ChevronDown size={11} strokeWidth={2.6} />
+      <ChevronDown size={13} aria-hidden />
     </span>
   );
 }
@@ -286,7 +336,7 @@ export function FilterMenu({ label, allLabel, options, value, onChange, multi = 
 
       {open && (
         <div className={`absolute top-full mt-1.5 z-[45] min-w-[168px] max-h-[320px] overflow-y-auto
-                         bg-ww-card border border-ww-line2 rounded-[14px] py-1
+                         bg-ww-card border border-ww-line2 rounded-ww-sm py-1
                          shadow-[0_12px_30px_-8px_rgba(0,0,0,.28)] ${align === 'right' ? 'right-0' : 'left-0'}`}>
           {allLabel && (
             <>
@@ -318,24 +368,51 @@ function MenuItem({ label, checked, onClick }) {
   );
 }
 
-/** 列表工具列上的膠囊按鈕（分攤細節 / 排序） */
-export function PillButton({ children, active = false, onClick }) {
+// MARK: - 頁首
+
+/** 平板與電腦每一頁自己的標題列；手機的頁首在 App.jsx */
+export function PageHeader({ title, children }) {
   return (
-    <button type="button" onClick={onClick}
-      className={`px-3 py-[6px] rounded-full text-[12px] font-semibold border whitespace-nowrap transition-colors ${
-        active ? 'bg-ww-brand border-transparent text-white' : 'bg-ww-card border-ww-line2 text-ww-ink2'
-      }`}>
+    <header className="hidden flex-wrap items-center gap-x-3 gap-y-2 pb-5 pt-[max(1.75rem,env(safe-area-inset-top))] md:flex">
+      {typeof title === 'string' ? <h1 className="text-[26px] font-bold leading-tight">{title}</h1> : title}
       {children}
-    </button>
+    </header>
   );
 }
 
-/** 頁面大標題（費用記錄 / 數據分析 / 設定） */
-export function PageTitle({ children, right }) {
+/** 有返回鍵的頁首（設定與它的子頁）。onBack 沒給時不顯示返回。wideBack：平板與電腦也要返回鍵 */
+export function BackHeader({ title, onBack, wideBack = false, right }) {
   return (
-    <div className="flex items-center justify-between px-0.5 pt-2">
-      <h1 className="text-[26px] font-extrabold text-ww-ink tracking-[-0.02em]">{children}</h1>
-      {right}
+    <header className="flex items-center gap-2 pb-3 pt-[max(1.25rem,calc(env(safe-area-inset-top)+0.75rem))] md:pb-5 md:pt-7">
+      <button type="button" aria-label="返回" onClick={onBack}
+        className={`-m-2 p-2 text-ww-sub ${wideBack ? '' : 'md:hidden'}`}>
+        <ChevronLeft size={24} />
+      </button>
+      <h1 className="text-[18px] font-medium md:text-[26px] md:font-bold">{title}</h1>
+      <div className="ml-auto">{right}</div>
+    </header>
+  );
+}
+
+/** 切換月份的兩顆箭頭，中間放標題 */
+export function MonthArrows({ onPrev, onNext, nextDisabled = false, children, className = '' }) {
+  const arrow = '-m-1 flex h-9 w-9 items-center justify-center rounded-xl text-ww-sub active:bg-ww-seg disabled:opacity-25';
+  return (
+    <div className={`flex items-center ${className}`}>
+      <button type="button" aria-label="上個月" onClick={onPrev} className={arrow}><ChevronLeft size={20} /></button>
+      {children}
+      <button type="button" aria-label="下個月" onClick={onNext} disabled={nextDisabled} className={arrow}><ChevronRight size={20} /></button>
+    </div>
+  );
+}
+
+/** 沒有資料時的說明 */
+export function Empty({ icon: Icon, title, children }) {
+  return (
+    <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
+      <span className="flex h-16 w-16 items-center justify-center rounded-[22px] bg-ww-greenbg text-ww-brand"><Icon size={30} aria-hidden /></span>
+      <p className="font-medium text-ww-ink">{title}</p>
+      {children && <div className="text-[14px] text-ww-sub">{children}</div>}
     </div>
   );
 }

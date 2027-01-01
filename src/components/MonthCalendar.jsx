@@ -75,10 +75,10 @@ export default function MonthCalendar({
   }
 
   return (
-    <div className="bg-ww-card border border-ww-line rounded-[20px] px-3.5 pt-3.5 pb-4">
+    <div className="rounded-ww-card bg-ww-card px-3 pb-3 pt-3.5">
       <div className="grid grid-cols-7 mb-2.5">
         {WEEKDAYS.map((w, i) => (
-          <div key={w} className={`text-center text-[10px] font-semibold ${
+          <div key={w} className={`text-center text-[12px] ${
             i >= 5 ? 'text-ww-brand' : 'text-ww-sub'
           }`}>{w}</div>
         ))}
@@ -98,14 +98,14 @@ function DayCell({ label, total, gray, weekend, selected, today, onClick }) {
   return (
     <button
       onClick={onClick}
-      className={`min-h-[46px] rounded-lg flex flex-col items-center justify-center gap-px ${
+      className={`min-h-[46px] rounded-xl flex flex-col items-center justify-center gap-px ${
         selected ? 'bg-ww-brand' : ''
       }`}
       style={today && !selected ? { boxShadow: 'inset 0 0 0 1.5px #6E9266' } : undefined}
     >
       <span className={`text-[15px] leading-tight ${textCls}`}>{label}</span>
       {total > 0 && !gray ? (
-        <span className={`text-[8px] leading-none h-[10px] tabular-nums ${
+        <span className={`text-[10px] leading-none h-[10px] tabular-nums ${
           selected ? 'text-white/85' : 'text-ww-sub'
         }`}>
           {total >= 10000 ? `-${Math.trunc(total / 1000)}k` : `-${Math.trunc(total)}`}

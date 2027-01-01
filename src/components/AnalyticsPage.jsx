@@ -3,15 +3,15 @@ import {
   BarChart, Bar, LineChart, Line, PieChart, Pie, Cell, LabelList,
   XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts';
-import { Calendar, User, Tag, Car, XCircle, FileSearch, Gauge, Route, ArrowUpDown } from 'lucide-react';
+import { ArrowUpDown, Calendar, Car, FileSearch, Gauge, Route, Tag, User } from 'lucide-react';
 import { buildTypeMap, resolveTypes, TypeIcon } from '../typeConfig';
-import { hasSplit } from '../split';
 import { mileageEntries } from '../mileage';
-import { fmtInt, pad2, parseLocal, splitMethodLabel } from '../format';
-import { FilterMenu, PageTitle, SORT_OPTIONS, sortRecords, UserAvatar } from './ui';
+import { fmtInt, pad2 } from '../format';
+import RecordRow from './RecordRow';
+import { CARD, Chip, Empty, FilterMenu, PageHeader, SORT_OPTIONS, sortRecords } from './ui';
 
 /**
- * 分析頁 —— 對應 iOS AnalyticsView。
+ * 圖表頁，卡片樣式同罐罐帳；寬螢幕圖表排成兩欄。
  * 篩選 chips → 統計卡 → 費用分類圓餅 → 近 6 個月趨勢 → 里程趨勢 → 充電商家統計 → 消費明細。
  */
 
@@ -27,7 +27,7 @@ function recentMonths(n) {
 }
 
 export default function AnalyticsPage({
-  records, mileageLogs = [], vehicles = [], settings, defaultVehicleId, darkMode,
+  records, mileageLogs = [], vehicles = [], settings, defaultVehicleId, darkMode, wide, onOpenRecord,
 }) {
   const types   = resolveTypes(settings.definedTypes);
   const typeMap = buildTypeMap(settings.definedTypes);
@@ -107,7 +107,6 @@ export default function AnalyticsPage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [filtered, sortMode]
   );
-  const sortShort = SORT_OPTIONS.find(o => o.value === sortMode)?.short;
 
   const g = darkMode
     ? { grid: '#34302A', text: '#968F80', bg: '#24211A', border: '#383229', ink: '#F3EFE6' }
@@ -119,8 +118,8 @@ export default function AnalyticsPage({
   const kLabel = (v) => (v >= 1000 ? `${Math.trunc(v / 1000)}k` : v > 0 ? String(Math.round(v)) : '');
 
   return (
-    <div className="flex flex-col gap-4">
-      <PageTitle>數據分析</PageTitle>
+    <div>
+      <PageHeader title="圖表" />
 
       {/* 篩選 chips */}
       <div className="flex flex-wrap items-center gap-2">
@@ -140,15 +139,13 @@ export default function AnalyticsPage({
             value={vehicle} onChange={setVehicle} />
         )}
         {filtering && (
-          <button aria-label="清除篩選"
-            onClick={() => { setMonth(''); setUser(''); setType(''); setVehicle(''); }}>
-            <XCircle size={24} className="text-ww-sub" fill="currentColor" stroke="rgb(var(--ww-bg))" />
-          </button>
+          <button type="button" className="px-1.5 py-2 text-[13px] text-ww-brand"
+            onClick={() => { setMonth(''); setUser(''); setType(''); setVehicle(''); }}>清除篩選</button>
         )}
       </div>
 
       {/* 統計卡 */}
-      <div className="grid grid-cols-2 gap-[11px]">
+      <div className={`mt-4 grid gap-2.5 ${wide ? 'grid-cols-4' : 'grid-cols-2'}`}>
         <StatCard title="總費用" value={`NT$ ${fmtInt(totalCost)}`} hero />
         <StatCard title="記錄筆數" value={filtered.length} unit=" 筆" />
         {totalKwh > 0 && (
@@ -159,6 +156,7 @@ export default function AnalyticsPage({
         )}
       </div>
 
+      <div className={`mt-4 grid items-start gap-4 ${wide ? 'grid-cols-2' : 'grid-cols-1'}`}>
       {/* 費用分類 */}
       {byType.length > 0 && !type && (
         <ChartCard title="費用分類">
@@ -173,19 +171,19 @@ export default function AnalyticsPage({
               </PieChart>
             </ResponsiveContainer>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-              <span className="text-[10px] text-ww-sub">總計</span>
-              <span className="text-[17px] font-extrabold text-ww-ink tabular-nums">NT$ {fmtInt(totalCost)}</span>
+              <span className="text-[12px] text-ww-sub">總計</span>
+              <span className="text-[15px] font-bold text-ww-ink tabular-nums">NT$ {fmtInt(totalCost)}</span>
             </div>
           </div>
           <div className="mt-3.5">
             {byType.map(x => (
               <div key={x.type.id} className="flex items-center gap-[9px] py-[7px]">
                 <span className="w-[11px] h-[11px] rounded-[4px] shrink-0" style={{ backgroundColor: x.type.color }} />
-                <span className="text-[13px] font-semibold text-ww-ink truncate">{x.type.label}</span>
-                <span className="ml-auto text-[11px] text-ww-sub tabular-nums">
+                <span className="text-[14px] text-ww-ink truncate">{x.type.label}</span>
+                <span className="ml-auto text-[12px] text-ww-sub tabular-nums">
                   {totalCost > 0 ? Math.trunc(x.total / totalCost * 100) : 0}%
                 </span>
-                <span className="w-[84px] text-right text-[13px] font-bold text-ww-ink tabular-nums">
+                <span className="w-[84px] text-right text-[14px] font-semibold text-ww-ink tabular-nums">
                   NT$ {fmtInt(x.total)}
                 </span>
               </div>
@@ -255,96 +253,60 @@ export default function AnalyticsPage({
 
       {/* 充電商家統計 */}
       {chargeStats.length > 0 && (
-        <div>
-          <div className="flex items-baseline justify-between px-0.5 pb-3">
-            <h2 className="text-[16px] font-extrabold text-ww-ink">充電商家統計</h2>
-            <span className="flex items-baseline gap-[3px] text-[11.5px] text-ww-sub">
-              平均
-              <span className="text-[13px] font-extrabold tabular-nums" style={{ color: RATE_COLOR }}>
-                {chargeAvg > 0 ? `NT$${chargeAvg.toFixed(1)}` : '—'}
-              </span>
-              /kWh
-            </span>
-          </div>
-          {chargeStats.map(c => (
-            <div key={c.vendor} className="mb-2 bg-ww-card border border-ww-line rounded-[14px] px-[15px] py-[13px]">
-              <div className="flex items-baseline gap-2.5">
-                <span className="text-[14px] font-semibold text-ww-ink truncate">{c.vendor}</span>
-                <span className="ml-auto flex items-baseline gap-0.5 shrink-0">
-                  <span className="text-[16px] font-extrabold tabular-nums" style={{ color: RATE_COLOR }}>
-                    NT${c.rate.toFixed(1)}
+        <ChartCard title="充電商家" badge={chargeAvg > 0 && `平均 ${chargeAvg.toFixed(1)} 元／度`}>
+          <div className="space-y-4">
+            {chargeStats.map(c => (
+              <div key={c.vendor}>
+                <div className="flex items-baseline gap-2.5">
+                  <span className="truncate text-[15px] font-medium">{c.vendor}</span>
+                  <span className="ml-auto shrink-0 text-[15px] font-semibold tabular-nums">
+                    {c.rate.toFixed(1)}<span className="text-[12px] font-normal text-ww-sub"> 元／度</span>
                   </span>
-                  <span className="text-[10px] text-ww-sub">/kWh</span>
-                </span>
+                </div>
+                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-ww-seg">
+                  <div className="h-full min-w-[8px] rounded-full"
+                    style={{ width: `${c.rate / maxRate * 100}%`, backgroundColor: RATE_COLOR }} />
+                </div>
+                <div className="mt-1 flex justify-between text-[12px] tabular-nums text-ww-sub">
+                  <span>{c.sessions} 次・{fmtInt(Math.trunc(c.kwh))} 度</span>
+                  <span>NT$ {fmtInt(c.cost)}</span>
+                </div>
               </div>
-              <div className="mt-[7px] flex justify-between text-[11.5px]">
-                <span className="text-ww-sub">{c.sessions} 次 · {fmtInt(Math.trunc(c.kwh))} kWh</span>
-                <span className="text-ww-ink2 tabular-nums">NT${fmtInt(c.cost)}</span>
-              </div>
-              <div className="mt-[7px] h-1.5 rounded-full bg-ww-line overflow-hidden">
-                <div className="h-full rounded-full min-w-[8px]"
-                  style={{ width: `${c.rate / maxRate * 100}%`, backgroundColor: RATE_COLOR }} />
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* 消費明細 */}
-      <div>
-        <div className="flex items-center justify-between pb-2.5">
-          <h2 className="text-[17px] font-semibold text-ww-ink">消費明細</h2>
-          <span className="px-2 py-[3px] rounded-full bg-ww-seg text-[12px] text-ww-sub">{sorted.length} 筆</span>
-        </div>
-
-        {sorted.length === 0 ? (
-          <div className="flex flex-col items-center gap-2.5 py-8 bg-ww-card rounded-ww-sm text-ww-sub">
-            <FileSearch size={36} />
-            <span className="text-[15px]">無符合條件的記錄</span>
-          </div>
-        ) : (
-          <div className="bg-ww-card rounded-ww-sm">
-            <div className="flex items-center gap-2 px-3.5 py-2 border-b border-ww-line">
-              <span className="text-[9px] text-ww-brand">{sortMode.includes('asc') ? '▲' : '▼'}</span>
-              <span className="text-[13px] text-ww-sub">{sortShort}</span>
-              <button onClick={() => setShowSplit(v => !v)}
-                className={`ml-auto px-2.5 py-[5px] rounded-full text-[12px] font-medium ${
-                  showSplit ? 'bg-ww-brand/[0.12] text-ww-brand' : 'bg-ww-seg text-ww-sub'
-                }`}>
-                分攤細節
-              </button>
-              <FilterMenu align="right" options={SORT_OPTIONS} value={sortMode} onChange={setSortMode}
-                trigger={
-                  <span className="flex items-center justify-center w-[30px] h-[30px] rounded-full bg-ww-seg text-ww-sub">
-                    <ArrowUpDown size={14} />
-                  </span>
-                } />
-            </div>
-            {sorted.map((r, i) => (
-              <DetailRow key={r.id} record={r} type={typeMap[r.type]} showSplit={showSplit} last={i === sorted.length - 1} />
             ))}
           </div>
-        )}
+        </ChartCard>
+      )}
       </div>
+
+      {/* 消費明細 */}
+      <section className={`mt-4 p-4 ${CARD}`}>
+        <div className="mb-1 flex items-center gap-2">
+          <h2 className="font-semibold">消費明細</h2>
+          <span className="text-[12px] text-ww-sub">{sorted.length} 筆</span>
+          <Chip active={showSplit} onClick={() => setShowSplit(v => !v)} className="ml-auto !text-[13px]">分攤細節</Chip>
+          <FilterMenu align="right" options={SORT_OPTIONS} value={sortMode} onChange={setSortMode}
+            trigger={
+              <span aria-label="排序" className="flex h-9 w-9 items-center justify-center rounded-xl bg-ww-seg text-ww-ink2">
+                <ArrowUpDown size={16} aria-hidden />
+              </span>
+            } />
+        </div>
+        {sorted.length === 0
+          ? <Empty icon={FileSearch} title="沒有符合條件的記錄" />
+          : sorted.map(r => (
+            <RecordRow key={r.id} record={r} type={typeMap[r.type]} detail={showSplit} showDate onClick={() => onOpenRecord(r)} />
+          ))}
+      </section>
     </div>
   );
 }
 
 function StatCard({ title, value, unit, hero }) {
   return (
-    <div className={`rounded-ww-list px-4 py-[15px] border ${
-      hero ? 'bg-ww-brand border-transparent' : 'bg-ww-card border-ww-line'
-    }`}>
-      <div className={`text-[11px] font-medium ${hero ? 'text-white/85' : 'text-ww-sub'}`}>{title}</div>
-      <div className="mt-[5px] flex items-baseline min-w-0">
-        <span className={`text-[21px] font-extrabold tabular-nums truncate ${hero ? 'text-white' : 'text-ww-ink'}`}>
-          {value}
-        </span>
-        {unit && (
-          <span className={`text-[12px] font-semibold whitespace-pre ${hero ? 'text-white/85' : 'text-ww-sub'}`}>
-            {unit}
-          </span>
-        )}
+    <div className={`rounded-ww-list px-4 py-3 ${hero ? 'bg-ww-greenbg' : 'bg-ww-card'}`}>
+      <div className={`text-[12px] ${hero ? 'text-ww-greentitle' : 'text-ww-sub'}`}>{title}</div>
+      <div className="mt-0.5 truncate text-[20px] font-semibold tabular-nums text-ww-ink">
+        {value}{unit && <span className="whitespace-pre text-[12px] font-normal text-ww-sub">{unit}</span>}
       </div>
     </div>
   );
@@ -352,73 +314,12 @@ function StatCard({ title, value, unit, hero }) {
 
 function ChartCard({ title, badge, children }) {
   return (
-    <div className="bg-ww-card border border-ww-line rounded-[20px] p-[18px]">
-      <div className="flex items-center justify-between mb-3.5">
-        <h3 className="text-[14px] font-bold text-ww-ink">{title}</h3>
-        {badge && (
-          <span className="px-2 py-[3px] rounded-full bg-ww-seg text-[12px] text-ww-sub">{badge}</span>
-        )}
+    <section className={`min-w-0 p-4 ${CARD}`}>
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="font-semibold">{title}</h2>
+        {badge && <span className="rounded-full bg-ww-seg px-2.5 py-0.5 text-[12px] text-ww-ink2">{badge}</span>}
       </div>
       {children}
-    </div>
-  );
-}
-
-const WEEKDAY = ['日', '一', '二', '三', '四', '五', '六'];
-const BADGE_COLOR = { equal: '#30B0C7', ratio: '#AF52DE', amount: '#FF9500' };
-
-/** 消費明細的一列，對應 iOS RecordRow */
-function DetailRow({ record: r, type: t, showSplit, last }) {
-  const color = t?.color ?? '#6b7280';
-  const split = hasSplit(r);
-  const d = parseLocal(r.date);
-
-  return (
-    <div className="px-3.5 pt-3.5">
-      <div className="flex items-center gap-2.5">
-        <span className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0"
-          style={{ backgroundColor: color + '1F', color }}>
-          <TypeIcon icon={t?.icon ?? 'doc.text.fill'} size={16} />
-        </span>
-        <span className="text-[15px] font-semibold text-ww-ink truncate">{t?.label ?? r.type}</span>
-        <span className="ml-auto text-[15px] font-bold tabular-nums shrink-0" style={{ color }}>
-          NT$ {fmtInt(r.cost)}
-        </span>
-      </div>
-
-      <div className="mt-1 pl-[46px] flex items-center gap-1.5 min-w-0 text-[12px] text-ww-sub">
-        <span className="px-[7px] py-0.5 rounded-full text-white text-[10px] font-semibold shrink-0"
-          style={{ backgroundColor: split ? (BADGE_COLOR[r.splitMethod] ?? '#007AFF') : '#8E8E93' }}>
-          {split ? splitMethodLabel(r.splitMethod) : '支出'}
-        </span>
-        <span className="shrink-0">{d.getMonth() + 1}/{d.getDate()} ({WEEKDAY[d.getDay()]})</span>
-        {r.vendor && <span className="truncate">{r.vendor}</span>}
-        {r.note && <span className="truncate text-ww-faint">· {r.note}</span>}
-      </div>
-
-      {showSplit && split && (
-        <div className="mt-2 px-2.5 py-2 rounded-[10px] bg-ww-seg/70">
-          <div className="flex justify-end pb-[3px] text-[11px] text-ww-sub">
-            <span className="w-16 text-right">分攤</span>
-            <span className="w-16 text-right">代墊</span>
-          </div>
-          {r.splitEntries.map(e => {
-            const paid = e.user === r.paidBy ? (r.cost || 0) : 0;
-            return (
-              <div key={e.id || e.user} className="flex items-center gap-2 py-[3px] text-[12px]">
-                <UserAvatar name={e.user} size={26} />
-                <span className="text-ww-sub truncate">{e.user}</span>
-                <span className="ml-auto w-16 text-right font-medium text-ww-ink tabular-nums">${fmtInt(e.amount)}</span>
-                <span className={`w-16 text-right font-medium tabular-nums ${paid > 0 ? 'text-ww-ink' : 'text-ww-faint'}`}>
-                  ${fmtInt(paid)}
-                </span>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      <div className={`mt-3.5 ml-[46px] h-px ${last ? '' : 'bg-ww-line'}`} />
-    </div>
+    </section>
   );
 }

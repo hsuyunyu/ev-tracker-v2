@@ -1,85 +1,74 @@
 import React from 'react';
+import { Pencil } from 'lucide-react';
 import { hasSplit } from '../split';
 import { fmtInt, fmtNum, fullDate, splitMethodLabel } from '../format';
-import { Card, Divider, MonoTile, Sheet } from './ui';
+import { Button, Divider, Sheet, SheetNav, TypeTile, UserAvatar } from './ui';
 
-/**
- * 單筆費用詳情 —— 對應 iOS RecordDetailView。
- * 大圖示 + 金額 + 資訊卡 + 分攤明細 + 刪除/編輯。
- */
-export default function RecordDetailSheet({ record: r, type: t, onClose, onEdit, onDelete }) {
-  let extraLabel = '備註';
-  let extraValue = r.note || '—';
-  if (r.type === 'charging' && (r.kwh || 0) > 0) {
-    extraLabel = '充電度數';
-    extraValue = `${fmtNum(r.kwh)} kWh`;
-  } else if (r.mileage) {
-    extraLabel = '里程數';
-    extraValue = `${r.mileage} km`;
-  }
+/** 單筆費用的內容：手機放在面板裡，寬螢幕放在記錄頁右邊。 */
+export function RecordDetail({ record: r, type: t, onEdit, onDelete }) {
+  const label = t?.label ?? r.type;
+  const card = 'rounded-ww-card bg-ww-card p-4';
+  const rows = [
+    ['日期', fullDate(r.date)],
+    ['付款人', r.paidBy || r.user],
+    r.type === 'charging' && r.kwh > 0 && ['充電度數', `${fmtNum(r.kwh)} kWh`],
+    r.mileage && ['里程數', `${r.mileage} km`],
+    ['備註', r.note || '—'],
+  ].filter(Boolean);
 
   return (
-    <Sheet onClose={onClose}>
-      <div className="flex flex-col items-center pt-3">
-        <span className="w-10 h-[5px] rounded-full bg-[#DCD5C8] dark:bg-ww-line2" />
-
-        <div className="mt-[18px]">
-          <MonoTile type={t} size={60} radius={18} fontSize={24} alpha="26" />
-        </div>
-        <div className="mt-3 px-6 text-[18px] font-bold text-ww-ink text-center">
-          {r.vendor || t?.label || r.type}
-        </div>
-        <div className="mt-1.5 mb-2 text-[38px] leading-tight font-extrabold font-rounded text-ww-ink tabular-nums">
-          NT${fmtInt(r.cost)}
+    <div className="space-y-4">
+      <div className="flex items-center gap-3.5 px-0.5 pt-1">
+        <TypeTile type={t} size={60} />
+        <div className="min-w-0 flex-1">
+          <h3 className="truncate text-[20px] font-bold text-ww-ink">{r.vendor || label}</h3>
+          <p className="text-[13px] text-ww-sub">{label}</p>
         </div>
       </div>
+      <p className="px-0.5 text-[40px] font-bold leading-none tracking-tight tabular-nums text-ww-ink">NT$ {fmtInt(r.cost)}</p>
 
-      <div className="px-6 pb-[calc(24px+env(safe-area-inset-bottom))] flex flex-col gap-3">
-        <Card border={false}>
-          <InfoRow label="類別" value={t?.label ?? r.type} />
-          <Divider />
-          <InfoRow label="日期" value={fullDate(r.date)} />
-          <Divider />
-          <InfoRow label="付款人" value={r.paidBy || r.user} />
-          <Divider />
-          <InfoRow label={extraLabel} value={extraValue} />
-        </Card>
-
-        {hasSplit(r) && (
-          <div className="rounded-ww-sm px-4 py-3.5 bg-ww-brand/[0.06] border border-ww-brand/[0.15]">
-            <div className="text-[12px] font-bold text-[#4F6E48] dark:text-ww-greentitle mb-2">
-              分攤明細 · {splitMethodLabel(r.splitMethod)}
+      <div className={`${card} !py-1`}>
+        {rows.map(([name, value], i) => (
+          <React.Fragment key={name}>
+            {i > 0 && <Divider />}
+            <div className="flex items-center justify-between gap-4 py-3 text-[15px]">
+              <span className="shrink-0 text-ww-sub">{name}</span>
+              <span className="min-w-0 break-words text-right font-medium text-ww-ink">{value}</span>
             </div>
-            {r.splitEntries.map(e => (
-              <div key={e.id || e.user} className="flex justify-between py-[3px] text-[13px] font-semibold text-ww-ink">
-                <span>{e.user}</span>
-                <span className="tabular-nums">NT${fmtInt(e.amount)}</span>
-              </div>
-            ))}
-          </div>
-        )}
-
-        <div className="flex gap-2.5 mt-0.5">
-          <button onClick={() => onDelete(r)}
-            className="flex-1 py-3.5 rounded-ww-inner bg-ww-card text-ww-danger text-[14px] font-bold active:opacity-70">
-            刪除
-          </button>
-          <button onClick={() => onEdit(r)}
-            className="flex-1 py-3.5 rounded-ww-inner bg-ww-greenbg text-[#4F6E48] dark:text-ww-greentitle
-                       text-[14px] font-bold active:opacity-70">
-            編輯這筆記錄
-          </button>
-        </div>
+          </React.Fragment>
+        ))}
       </div>
-    </Sheet>
+
+      {hasSplit(r) && (
+        <div className={`${card} space-y-2.5`}>
+          <h4 className="flex items-center font-semibold text-ww-ink">誰負擔多少
+            <span className="ml-auto rounded-full bg-ww-greenbg px-2.5 py-0.5 text-[12px] font-medium text-ww-greentitle">
+              {splitMethodLabel(r.splitMethod)}
+            </span>
+          </h4>
+          {r.splitEntries.map(e => (
+            <div key={e.id || e.user} className="flex items-center gap-2.5 text-[15px] text-ww-ink">
+              <UserAvatar name={e.user} size={28} />
+              <span className="min-w-0 flex-1 truncate">{e.user}</span>
+              <span className="font-semibold tabular-nums">{fmtInt(e.amount)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="grid grid-cols-[1fr_2fr] gap-2.5 pt-1">
+        <Button variant="danger" onClick={() => onDelete(r)}>刪除</Button>
+        <Button variant="dark" onClick={() => onEdit(r)}><Pencil size={16} aria-hidden />編輯</Button>
+      </div>
+    </div>
   );
 }
 
-function InfoRow({ label, value }) {
+export default function RecordDetailSheet({ onClose, ...props }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-3">
-      <span className="text-[13px] text-ww-sub shrink-0">{label}</span>
-      <span className="text-[13px] font-semibold text-ww-ink text-right truncate">{value}</span>
-    </div>
+    <Sheet onClose={onClose}>
+      <SheetNav title="記錄" onClose={onClose} />
+      <div className="px-5 pb-[calc(24px+env(safe-area-inset-bottom))]"><RecordDetail {...props} /></div>
+    </Sheet>
   );
 }

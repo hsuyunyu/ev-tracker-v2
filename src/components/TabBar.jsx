@@ -1,26 +1,18 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import BrandMark from './BrandMark';
-
 /**
- * 底部分頁列：對應 iOS WattTabBar（液態玻璃，外觀與手感比照 iOS 27 系統分頁列）。
- * 左邊一條浮動的玻璃膠囊放 4 個單字分頁，右邊獨立的葉形玻璃圓鈕新增記錄。
- * - 選取中的分頁墊一塊淡灰膠囊，文字用品牌色，其餘用主文字色
- * - 一按下，選取底浮起變成透明玻璃透鏡、上下左右各長大 16px，底下的分頁放大 16%，整條列也脹大；
- *   透鏡像果凍一樣滑到按的分頁（起步拉長壓扁、到點擠扁再彈回）。按住可拖著透鏡走，放開切到手指下的分頁
- * 動畫參數與 iOS 相同（取自實測 UIKit 分頁列的數據）。網頁沒有 SwiftUI 的彈簧，
- * 這裡用 requestAnimationFrame 跑同一組彈簧，直接寫 DOM 的 transform，不經過 React 重繪。
- * 內容會從列的下方透出來；列的下方另有一層模糊淡出，對應 iOS 的 scroll edge effect。
+ * 底部分頁列（手機）：液態玻璃，外觀與罐罐帳相同，動畫比照 iOS 27 系統分頁列。平板與電腦改用 SideNav。
+ *
+ * 一條浮動的玻璃膠囊放分頁，右邊獨立的綠色玻璃圓鈕「＋」。
+ * - 選取中的分頁墊一塊亮一點的玻璃膠囊（index.css 的 .glass-pill），文字用品牌色
+ * - 一按下，選取底浮起變成透明的玻璃透鏡、上下左右各長大 16px，底下的分頁放大 16%，整條列也脹大；
+ *   透鏡立刻滑向按的分頁，手指移動時跟著手指走，放開後到定點才放下
+ *
+ * 動畫參數取自實測 UIKit 分頁列的數據。用 requestAnimationFrame 跑彈簧，直接寫 DOM 的 transform，
+ * 不經過 React 重繪。內容會從列的下方透出來，列的下方另有一層模糊淡出（iOS 的 scroll edge effect）。
+ *
+ * 「設定」不在列上（右上角的頭像），在設定頁時 current 是 -1，選取底藏起來。
  */
-const TABS = [
-  { id: 'home',      mono: '覽', label: '總覽' },
-  { id: 'records',   mono: '記', label: '記錄' },
-  { id: 'analytics', mono: '析', label: '分析' },
-  { id: 'settings',  mono: '設', label: '設定' },
-];
-
-/** 玻璃質感：背景模糊加飽和、上緣高光、柔和陰影 */
-const GLASS = `backdrop-blur-xl backdrop-saturate-[1.8]
-  shadow-[inset_0_1px_0_rgba(255,255,255,.45),inset_0_0_0_0.5px_rgba(255,255,255,.28),0_8px_24px_rgba(0,0,0,.14)]`;
+import { Plus } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** 透鏡：近乎透明的玻璃，只有亮邊與陰影 */
 const LENS_GLASS = `backdrop-blur-[2px] backdrop-saturate-150 bg-white/[0.08]
@@ -36,18 +28,17 @@ const PRESS_GROW = 14.6;
 /** 透鏡底下的分頁放大比例 */
 const MAGNIFY = 0.16;
 
-/** 各動作的彈簧（與 iOS 相同的量測值）：omega 為自然頻率，zeta 為阻尼比 */
+/** 各動作的彈簧（量測值）：omega 為自然頻率，zeta 為阻尼比 */
 const SPRING = {
-  travel:  { omega: (2 * Math.PI) / 0.4,  zeta: 0.85 }, // 透鏡滑到分頁
-  follow:  { omega: 32,                   zeta: 0.9 },  // 拖曳時跟著手指
-  lift:    { omega: (2 * Math.PI) / 0.25, zeta: 1 },    // 浮起 / 放下
-  platter: { omega: (2 * Math.PI) / 0.4,  zeta: 1 },    // 放下後灰底浮現
-  press:   { omega: 17.6,                 zeta: 0.59 }, // 整條列脹大
-  stretch: { omega: (2 * Math.PI) / 0.3,  zeta: 0.45 }, // 拖曳速度造成的拉伸
+  travel: { omega: (2 * Math.PI) / 0.4, zeta: 0.85 }, // 透鏡滑到分頁
+  follow: { omega: 32, zeta: 0.9 }, // 拖曳時跟著手指
+  lift: { omega: (2 * Math.PI) / 0.25, zeta: 1 }, // 浮起／放下
+  platter: { omega: (2 * Math.PI) / 0.4, zeta: 1 }, // 放下後選取底浮現
+  press: { omega: 17.6, zeta: 0.59 }, // 整條列脹大
+  stretch: { omega: (2 * Math.PI) / 0.3, zeta: 0.45 }, // 拖曳速度造成的拉伸
 };
 
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
-
 const makeSpring = (value, cfg) => ({ x: value, v: 0, target: value, cfg });
 
 function stepSpring(s, dt) {
@@ -57,7 +48,6 @@ function stepSpring(s, dt) {
 }
 
 const isSettled = (s, eps) => Math.abs(s.x - s.target) < eps && Math.abs(s.v) < eps * 10;
-
 const easeInOut = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 
 /** 依時間取一條形變曲線：從 1 經過各段到達指定值，最後以衰減振盪彈回 1 */
@@ -76,8 +66,8 @@ function track(t, segments) {
 }
 
 /**
- * 透鏡移動時的果凍形變（量測值）：起步 0.14 秒內橫向拉到 1.12、縱向壓到 0.84，
- * 回到原狀後在到點時依移動距離 d 擠扁（移 258px 約橫 0.88、縱 1.14），再彈回。
+ * 透鏡移動時的果凍形變：起步 0.14 秒內橫向拉到 1.12、縱向壓到 0.84，
+ * 回到原狀後在到點時依移動距離 d 擠扁，再彈回。
  */
 function jellyAt(t, d) {
   return {
@@ -95,29 +85,38 @@ function travelTo(s, x) {
   s.pos.target = x;
 }
 
-function createSim() {
+function createSim(visible) {
   return {
     pos: makeSpring(0, SPRING.travel),
     lift: makeSpring(0, SPRING.lift),
-    platter: makeSpring(1, SPRING.platter),
+    platter: makeSpring(visible ? 1 : 0, SPRING.platter),
     press: makeSpring(0, SPRING.press),
     stretch: makeSpring(0, SPRING.stretch),
-    jelly: null,     // { t0, d }：進行中的果凍形變
-    width: 0,        // 四個分頁那一排的寬度
-    magnified: 0,    // 透鏡底下（會放大）的分頁
-    touch: null,     // 按著時的狀態
-    token: 0,        // 每次按下加一，讓上一次放開時排的延遲動作作廢
+    jelly: null, // { t0, d }：進行中的果凍形變
+    width: 0, // 分頁那一排的寬度
+    magnified: 0, // 透鏡底下（會放大）的分頁
+    touch: null, // 按著時的狀態
+    token: 0, // 每次按下加一，讓上一次放開時排的延遲動作作廢
     raf: 0,
   };
 }
 
-export default function TabBar({ tab, onChange, dueCount = 0, onAdd }) {
-  const index = Math.max(0, TABS.findIndex(t => t.id === tab));
+/**
+ * @param items   [[id, Icon, label]]（App 的 tabs，不含「＋」）
+ * @param current 選取中的分頁的 index；-1 代表都沒選（例如在設定頁）
+ * @param onChange(id)  切到某個分頁（結算會打開面板）
+ * @param onAdd   按「＋」
+ */
+export default function TabBar({ items, current, badges = {}, onChange, onAdd }) {
+  const count = items.length;
+  const index = current;
   /** 按著時透鏡要去的分頁（決定文字顏色）；null 表示沒有按著 */
   const [target, setTarget] = useState(null);
   const shown = target ?? index;
 
-  const sim = useRef(createSim());
+  // 模擬狀態只建立一次（用 useState 的初始化，render 時不讀寫 ref）。
+  const [initialSim] = useState(() => createSim(index >= 0));
+  const sim = useRef(initialSim);
   const barRef = useRef(null);
   const rowRef = useRef(null);
   const pillRef = useRef(null);
@@ -127,7 +126,7 @@ export default function TabBar({ tab, onChange, dueCount = 0, onAdd }) {
   /** 把目前的模擬狀態寫到 DOM */
   const paint = useCallback(() => {
     const s = sim.current;
-    const tw = s.width / TABS.length;
+    const tw = s.width / count;
     if (!tw || !barRef.current) return;
 
     const j = s.jelly ? jellyAt((performance.now() - s.jelly.t0) / 1000, s.jelly.d) : { x: 1, y: 1 };
@@ -157,7 +156,7 @@ export default function TabBar({ tab, onChange, dueCount = 0, onAdd }) {
     itemRefs.current.forEach((el, i) => {
       if (el) el.style.transform = i === s.magnified && lift > 0.001 ? `scale(${1 + MAGNIFY * lift})` : '';
     });
-  }, []);
+  }, [count]);
 
   /** 啟動動畫迴圈；所有彈簧都停下、形變跑完就自己停 */
   const kick = useCallback(() => {
@@ -170,12 +169,12 @@ export default function TabBar({ tab, onChange, dueCount = 0, onAdd }) {
       // 細分成 1/240 秒的小步，低阻尼的彈簧才穩定
       const steps = Math.max(1, Math.round(dt * 240));
       const springs = [s.pos, s.lift, s.platter, s.press, s.stretch];
-      for (let k = 0; k < steps; k++) springs.forEach(sp => stepSpring(sp, dt / steps));
+      for (let k = 0; k < steps; k++) springs.forEach((sp) => stepSpring(sp, dt / steps));
       if (s.jelly && (now - s.jelly.t0) / 1000 > JELLY_SECONDS) s.jelly = null;
       paint();
 
       const busy = s.jelly || !isSettled(s.pos, 0.1) || !isSettled(s.press, 0.05)
-        || [s.lift, s.platter, s.stretch].some(sp => !isSettled(sp, 0.001));
+        || [s.lift, s.platter, s.stretch].some((sp) => !isSettled(sp, 0.001));
       s.raf = busy ? requestAnimationFrame(frame) : 0;
     };
     s.raf = requestAnimationFrame(frame);
@@ -187,9 +186,9 @@ export default function TabBar({ tab, onChange, dueCount = 0, onAdd }) {
     const row = rowRef.current;
     const ro = new ResizeObserver(() => {
       s.width = row.getBoundingClientRect().width;
-      const x = (s.width / TABS.length) * TABS.findIndex(t => t.id === row.dataset.tab);
-      if (!s.touch) {
-        s.pos.x = s.pos.target = Math.max(0, x);
+      const i = Number(row.dataset.index);
+      if (!s.touch && i >= 0) {
+        s.pos.x = s.pos.target = (s.width / count) * i;
         s.pos.v = 0;
       }
       paint();
@@ -200,30 +199,33 @@ export default function TabBar({ tab, onChange, dueCount = 0, onAdd }) {
       cancelAnimationFrame(s.raf);
       s.raf = 0;
     };
-  }, [paint]);
+  }, [paint, count]);
 
-  // 從別處切換分頁（例如首頁的連結、鍵盤）時，選取底也用同一條彈簧滑過去
+  // 從別處切換分頁（例如結算面板關掉、進出設定頁）時，選取底也用同一條彈簧滑過去；沒有選取就淡出
   useEffect(() => {
     const s = sim.current;
     if (s.touch) return;
-    s.magnified = index;
-    const tw = s.width / TABS.length;
-    if (!tw) return;
-    if (Math.abs(s.pos.target - index * tw) < 0.5) return;
-    travelTo(s, index * tw);
+    s.platter.cfg = SPRING.platter;
+    s.platter.target = index >= 0 ? 1 : 0;
+    if (index >= 0) {
+      s.magnified = index;
+      const tw = s.width / count;
+      if (tw && Math.abs(s.pos.target - index * tw) >= 0.5) travelTo(s, index * tw);
+    }
     kick();
-  }, [index, kick]);
+  }, [index, count, kick]);
 
   const localX = (e) => e.clientX - rowRef.current.getBoundingClientRect().left;
-  const tabAt = (x) => clamp(Math.floor(x / (sim.current.width / TABS.length)), 0, TABS.length - 1);
+  const tabAt = (x) => clamp(Math.floor(x / (sim.current.width / count)), 0, count - 1);
 
   // 按下：透鏡浮起、整條列脹大，透鏡立刻滑向按的分頁（按的是選取中的分頁就原地浮起）
   const onPointerDown = (e) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const s = sim.current;
-    const tw = s.width / TABS.length;
+    const tw = s.width / count;
     if (!tw) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    // 按著拖出列外也收得到移動與放開；拿不到（例如輔助工具送來的事件）就算了，點一下照樣能切。
+    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* 沒有這個觸控點 */ }
 
     const x = localX(e);
     const i = tabAt(x);
@@ -235,7 +237,8 @@ export default function TabBar({ tab, onChange, dueCount = 0, onAdd }) {
     s.platter.target = 0;
     s.magnified = i;
     setTarget(i);
-    travelTo(s, i * tw);
+    // 本來沒有選取（設定頁）時透鏡直接從按的位置浮起，不從左邊滑過來
+    if (index < 0 && s.platter.x < 0.01) { s.pos.x = s.pos.target = i * tw; s.pos.v = 0; } else travelTo(s, i * tw);
     kick();
   };
 
@@ -248,7 +251,7 @@ export default function TabBar({ tab, onChange, dueCount = 0, onAdd }) {
     if (!t.dragging && Math.abs(x - t.x0) > 6) t.dragging = true;
     if (!t.dragging) return;
 
-    const tw = s.width / TABS.length;
+    const tw = s.width / count;
     s.pos.cfg = SPRING.follow;
     s.pos.target = clamp(x - tw / 2, 0, s.width - tw);
 
@@ -276,15 +279,15 @@ export default function TabBar({ tab, onChange, dueCount = 0, onAdd }) {
     const s = sim.current;
     const t = s.touch;
     if (!t) return;
-    const tw = s.width / TABS.length;
+    const tw = s.width / count;
     clearTimeout(t.idle);
     s.stretch.target = 0;
 
-    const i = cancelled ? index : t.dragging ? tabAt(localX(e)) : s.magnified;
+    const i = cancelled ? Math.max(index, 0) : t.dragging ? tabAt(localX(e)) : s.magnified;
     if (t.dragging || cancelled) travelTo(s, i * tw);
     s.magnified = i;
     s.touch = null;
-    if (!cancelled) onChange(TABS[i].id);
+    if (!cancelled) onChange(items[i][0]);
 
     const held = performance.now() - t.t0;
     // 點太快時讓整條列至少脹大 0.1 秒，脈衝才看得出來
@@ -298,7 +301,7 @@ export default function TabBar({ tab, onChange, dueCount = 0, onAdd }) {
       if (s.token !== t.token) return;
       s.lift.target = 0;
       s.platter.cfg = SPRING.platter;
-      s.platter.target = 1;
+      s.platter.target = cancelled && index < 0 ? 0 : 1;
       setTarget(null);
       kick();
     }, t.dragging || cancelled ? 300 : Math.max(300 - held, 50));
@@ -308,88 +311,54 @@ export default function TabBar({ tab, onChange, dueCount = 0, onAdd }) {
   return (
     <>
       {/* 捲到列底下的內容模糊淡出，列才不會跟後面的文字打架 */}
-      <div
-        aria-hidden="true"
-        className="fixed inset-x-0 bottom-0 z-30 pointer-events-none
-                   h-[calc(100px+env(safe-area-inset-bottom))]
+      <div aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 z-20 h-[calc(100px+env(safe-area-inset-bottom))]
                    bg-gradient-to-t from-ww-bg/80 to-transparent backdrop-blur-[6px]
                    [mask-image:linear-gradient(to_top,black_55%,transparent)]
-                   [-webkit-mask-image:linear-gradient(to_top,black_55%,transparent)]"
-      />
+                   [-webkit-mask-image:linear-gradient(to_top,black_55%,transparent)]" />
 
       {/* 有 home indicator 時稍微沉進安全區，位置與 iOS 的分頁列接近 */}
-      <div className="fixed inset-x-0 z-40 pointer-events-none
-                      bottom-[max(calc(env(safe-area-inset-bottom)-12px),10px)]">
-        <div className="max-w-app mx-auto px-5 flex items-center gap-3">
-          <div
-            ref={barRef}
-            className={`pointer-events-auto relative flex-1 h-[62px] p-1 rounded-full bg-ww-card/60
-                        will-change-transform ${GLASS}`}
-          >
+      <nav className="pointer-events-none absolute inset-x-0 z-20 bottom-[max(calc(env(safe-area-inset-bottom)-12px),10px)]">
+        <div className="flex items-center gap-3 px-4">
+          <div ref={barRef} className="glass pointer-events-auto relative h-[62px] flex-1 rounded-full p-1 will-change-transform">
             {/* 透鏡墊在文字底下，文字才不會被它的模糊糊掉；放大效果由分頁本身縮放 */}
-            <span
-              ref={lensRef}
-              aria-hidden="true"
-              className={`absolute left-0 top-1/2 rounded-full pointer-events-none opacity-0
-                          will-change-transform ${LENS_GLASS}`}
-            />
-            <div
-              ref={rowRef}
-              data-tab={TABS[index].id}
+            <span ref={lensRef} aria-hidden="true"
+              className={`pointer-events-none absolute left-0 top-1/2 rounded-full opacity-0 will-change-transform ${LENS_GLASS}`} />
+            <div ref={rowRef} data-index={index}
               className="relative flex h-full touch-none select-none"
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={(e) => release(e, false)}
-              onPointerCancel={(e) => release(e, true)}
-            >
-              {/* 選取底：一塊淡灰膠囊（同系統分頁列），按著時淡出、讓位給透鏡 */}
-              <span
-                ref={pillRef}
-                aria-hidden="true"
-                className="absolute inset-y-0 left-0 rounded-full bg-ww-ink/[0.08] will-change-transform"
-              />
-              {TABS.map((t, i) => (
-                <TabButton key={t.id} mono={t.mono} label={t.label}
-                  itemRef={(el) => { itemRefs.current[i] = el; }}
-                  active={shown === i} current={tab === t.id}
-                  badge={t.id === 'home' ? dueCount : 0} onSelect={() => onChange(t.id)} />
+              onPointerCancel={(e) => release(e, true)}>
+              {/* 選取底：亮一點的玻璃膠囊，按著時淡出、讓位給透鏡 */}
+              <span ref={pillRef} aria-hidden="true"
+                className="glass-pill absolute inset-y-0 left-0 rounded-full opacity-0 will-change-transform" />
+              {items.map(([id, Icon, label], i) => (
+                <button key={id} type="button" ref={(el) => { itemRefs.current[i] = el; }}
+                  // 點擊與拖曳由整排的 pointer 事件處理；這裡只接鍵盤與輔助工具觸發的點擊（detail 為 0）
+                  onClick={(e) => { if (e.detail === 0) onChange(id); }}
+                  aria-current={index === i ? 'page' : undefined}
+                  className={`relative flex flex-1 flex-col items-center justify-center gap-[3px] rounded-full text-[11px] transition-colors will-change-transform ${
+                    shown === i ? 'font-medium text-ww-brand' : 'text-ww-ink2'}`}>
+                  <span className="relative">
+                    <Icon size={21} aria-hidden />
+                    {badges[id] > 0 && (
+                      <span className="absolute -right-2 -top-1.5 min-w-[15px] rounded-full bg-ww-danger px-1 py-px text-center text-[9px] font-bold leading-[13px] text-white">
+                        {badges[id]}
+                      </span>
+                    )}
+                  </span>{label}
+                </button>
               ))}
             </div>
           </div>
 
-          <button
-            onClick={onAdd} aria-label="新增記錄"
-            className={`pointer-events-auto shrink-0 w-[62px] h-[62px] rounded-full bg-ww-card/60
-                        flex items-center justify-center active:scale-110 transition-transform duration-200 ${GLASS}`}
-          >
-            <BrandMark size={28} />
+          <button type="button" onClick={onAdd} aria-label="記一筆"
+            className="glass-tint pointer-events-auto flex h-[62px] w-[62px] shrink-0 items-center justify-center rounded-full text-white transition-transform duration-200 active:scale-110">
+            <Plus size={28} aria-hidden />
           </button>
         </div>
-      </div>
+      </nav>
     </>
-  );
-}
-
-function TabButton({ mono, label, active, current, badge, onSelect, itemRef }) {
-  return (
-    <button
-      ref={itemRef}
-      // 點擊與拖曳由整排的 pointer 事件處理；這裡只接鍵盤與輔助工具觸發的點擊（detail 為 0）
-      onClick={(e) => { if (e.detail === 0) onSelect(); }}
-      aria-current={current ? 'page' : undefined}
-      className={`relative flex-1 flex flex-col items-center justify-center gap-[3px] rounded-full
-                  transition-colors will-change-transform ${active ? 'text-ww-brand' : 'text-ww-ink'}`}
-    >
-      <span className="relative text-[19px] font-semibold leading-none">
-        {mono}
-        {badge > 0 && (
-          <span className="absolute -top-[6px] left-full -ml-[6px] bg-ww-danger text-white text-[9px] font-bold
-                           px-1 py-px rounded-full leading-none">
-            {badge}
-          </span>
-        )}
-      </span>
-      <span className="text-[10px] font-medium leading-none">{label}</span>
-    </button>
   );
 }

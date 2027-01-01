@@ -1,9 +1,9 @@
 import React from 'react';
-import { RotateCw } from 'lucide-react';
+import { Plus, RotateCw } from 'lucide-react';
 import { buildTypeMap } from '../typeConfig';
 import { normalizeDue, needsConfirm, intervalMonths } from '../recurring';
 import { fmtInt, daysFromToday, shortDate } from '../format';
-import { MonoTile, NavButton, Sheet, SheetNav } from './ui';
+import { Button, Sheet, SheetNav, TypeTile } from './ui';
 
 /**
  * 週期項目 —— 對應 iOS RecurringView。
@@ -21,10 +21,10 @@ export default function RecurringSheet({
   });
 
   return (
-    <Sheet onClose={onClose} tall>
-      <SheetNav title="週期項目" left={<NavButton onClick={onClose}>關閉</NavButton>} />
+    <Sheet onClose={onClose}>
+      <SheetNav title="週期項目" onClose={onClose} />
 
-      <div className="px-[22px] pt-1.5 pb-[calc(28px+env(safe-area-inset-bottom))]">
+      <div className="px-5 pt-1.5 pb-[calc(28px+env(safe-area-inset-bottom))]">
         <p className="px-0.5 pb-3.5 text-[12.5px] text-ww-sub">保險、保養、儲值等定期費用</p>
 
         {items.length === 0 ? (
@@ -42,13 +42,7 @@ export default function RecurringSheet({
           </div>
         )}
 
-        <button onClick={onAdd}
-          className={`w-full py-3.5 rounded-ww-sm border-[1.5px] border-dashed border-ww-line2
-                      text-ww-brand text-[14px] font-semibold active:opacity-70 ${
-            items.length === 0 ? 'mt-3' : 'mt-[17px]'
-          }`}>
-          ＋ 新增週期項目
-        </button>
+        <Button variant="soft" onClick={onAdd} className="mt-4 w-full"><Plus size={18} aria-hidden />新增週期項目</Button>
       </div>
     </Sheet>
   );
@@ -61,15 +55,15 @@ function RecurringCard({ item, type: t, onEdit, onToggle, onConfirm, onSkip }) {
   return (
     <div role="button" tabIndex={0} onClick={onEdit}
       onKeyDown={e => e.key === 'Enter' && onEdit()}
-      className="bg-ww-card border border-ww-line rounded-ww-list p-[15px] cursor-pointer active:opacity-80">
+      className="rounded-ww-card bg-ww-card p-4 cursor-pointer active:opacity-80">
       <div className="flex items-center gap-3.5">
-        <MonoTile type={t} radius={13} dim={!item.active} />
+        <TypeTile type={t} dim={!item.active} />
         <div className="min-w-0 flex-1">
-          <div className={`text-[15px] font-semibold truncate ${item.active ? 'text-ww-ink' : 'text-ww-sub'}`}>
+          <div className={`text-[15px] font-medium truncate ${item.active ? 'text-ww-ink' : 'text-ww-sub'}`}>
             {item.vendor || t?.label || item.type}
           </div>
           <div className="mt-1 flex items-center gap-[7px]">
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold whitespace-nowrap"
+            <span className="px-2 py-0.5 rounded-full text-[12px] font-medium whitespace-nowrap"
               style={{ color: due.color, backgroundColor: due.color + '1F' }}>
               {due.text}
             </span>
@@ -79,11 +73,11 @@ function RecurringCard({ item, type: t, onEdit, onToggle, onConfirm, onSkip }) {
           </div>
         </div>
         <div className="flex flex-col items-end gap-[5px] shrink-0">
-          <span className={`text-[15px] font-extrabold tabular-nums ${item.active ? 'text-ww-ink' : 'text-ww-sub'}`}>
+          <span className={`text-[15px] font-semibold tabular-nums ${item.active ? 'text-ww-ink' : 'text-ww-sub'}`}>
             NT$ {fmtInt(item.cost)}
           </span>
           <button onClick={stop(onToggle)}
-            className={`px-[9px] py-[3px] rounded-full text-[10.5px] font-bold ${
+            className={`px-2.5 py-1 rounded-full text-[12px] font-medium ${
               item.active ? 'bg-ww-brand/[0.12] text-ww-brand' : 'bg-ww-seg text-ww-sub'
             }`}>
             {item.active ? '啟用中' : '已停用'}
@@ -94,13 +88,13 @@ function RecurringCard({ item, type: t, onEdit, onToggle, onConfirm, onSkip }) {
       {/* 已到期且沒開自動記帳：在這裡確認記帳或跳過這一期 */}
       {needsConfirm(item) && (
         <div className="mt-3 pt-3 border-t border-dashed border-ww-line2 flex items-center gap-2">
-          <span className="text-[11.5px] text-ww-sub mr-auto">這一期還沒記帳</span>
+          <span className="text-[12px] text-ww-sub mr-auto">這一期還沒記帳</span>
           <button onClick={stop(onSkip)}
-            className="px-3 py-1.5 rounded-full bg-ww-seg text-ww-ink2 text-[12px] font-semibold">
+            className="min-h-10 rounded-xl bg-ww-seg px-4 text-[14px] font-medium text-ww-ink2">
             跳過
           </button>
           <button onClick={stop(onConfirm)}
-            className="px-3 py-1.5 rounded-full bg-ww-brand text-white text-[12px] font-bold">
+            className="min-h-10 rounded-xl bg-ww-brand px-4 text-[14px] font-semibold text-white">
             確認記帳
           </button>
         </div>

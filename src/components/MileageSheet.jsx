@@ -3,7 +3,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { buildTypeMap } from '../typeConfig';
 import { mileageEntries } from '../mileage';
 import { fmtInt, nowLocal, parseLocal, isToday, pad2 } from '../format';
-import { Card, Divider, NavButton, SectionLabel, Sheet, SheetNav } from './ui';
+import { Button, Card, Divider, SectionLabel, Sheet, SheetNav } from './ui';
 
 /**
  * 記錄里程 —— 對應 iOS MileageLogView（入口：首頁車輛卡）。
@@ -68,13 +68,13 @@ export default function MileageSheet({
   const dateLabel = isToday(date) ? `今天 ${hm}` : `${d.getMonth() + 1}月${d.getDate()}日 ${hm}`;
 
   return (
-    <Sheet onClose={onClose} tall>
+    <Sheet onClose={onClose}>
       <SheetNav
         title={editing ? '編輯里程' : '記錄里程'}
-        left={<NavButton onClick={onClose}>關閉</NavButton>}
+        onClose={onClose}
       />
 
-      <div className="px-[22px] pt-2 pb-[calc(28px+env(safe-area-inset-bottom))] flex flex-col gap-[18px]">
+      <div className="px-5 pt-2 pb-[calc(28px+env(safe-area-inset-bottom))] flex flex-col gap-[18px]">
         {/* 輸入卡 */}
         <Card>
           <div className="flex flex-col items-center gap-1.5 py-5">
@@ -84,7 +84,7 @@ export default function MileageSheet({
                 autoFocus inputMode="numeric" placeholder="0" value={mileage}
                 onChange={e => setMileage(e.target.value.replace(/\D/g, '').slice(0, 7))}
                 onKeyDown={e => e.key === 'Enter' && save()}
-                className="bg-transparent text-right text-[40px] leading-tight font-extrabold text-ww-ink
+                className="ww-big bg-transparent text-right text-[40px] leading-tight font-bold text-ww-ink
                            outline-none tabular-nums"
                 style={{ width: `${Math.max(mileage.length, 1) + 0.4}ch` }}
               />
@@ -97,8 +97,8 @@ export default function MileageSheet({
 
           <Divider />
           <div className="flex items-center justify-between py-3.5">
-            <span className="w-[60px] text-[13px] text-ww-sub">日期</span>
-            <span className="relative text-[14px] font-semibold text-ww-ink">
+            <span className="w-[60px] text-[14px] text-ww-sub">日期</span>
+            <span className="relative text-[15px] text-ww-ink">
               {dateLabel}
               <input
                 type="datetime-local" value={date} max={nowLocal()} aria-label="選擇日期"
@@ -113,9 +113,9 @@ export default function MileageSheet({
             <>
               <Divider />
               <div className="flex items-center justify-between py-3.5">
-                <span className="w-[60px] text-[13px] text-ww-sub">車輛</span>
+                <span className="w-[60px] text-[14px] text-ww-sub">車輛</span>
                 <select value={vehicleId} onChange={e => setVehicleId(e.target.value)} dir="rtl"
-                  className="bg-transparent text-[14px] font-semibold text-ww-ink outline-none max-w-[60%]">
+                  className="bg-transparent text-[15px] text-ww-ink outline-none max-w-[60%]">
                   {vehicles.map(v => <option key={v.id} value={v.id}>{v.name || v.licensePlate}</option>)}
                 </select>
               </div>
@@ -124,7 +124,7 @@ export default function MileageSheet({
 
           <Divider />
           <div className="flex items-center py-3.5">
-            <span className="w-[60px] shrink-0 text-[13px] text-ww-sub">備註</span>
+            <span className="w-[60px] shrink-0 text-[14px] text-ww-sub">備註</span>
             <input value={note} onChange={e => setNote(e.target.value)} placeholder="選填"
               className="ww-plain-input" />
           </div>
@@ -132,12 +132,7 @@ export default function MileageSheet({
 
         {/* 儲存 */}
         <div className="flex flex-col items-center gap-2.5">
-          <button onClick={save} disabled={inputKm === null}
-            className={`w-full py-[15px] rounded-ww-inner text-white text-[15px] font-bold ${
-              inputKm !== null ? 'bg-ww-brand active:opacity-80' : 'bg-ww-faint/45'
-            }`}>
-            {editing ? '更新里程' : '儲存里程'}
-          </button>
+          <Button onClick={save} disabled={inputKm === null} className="w-full">{editing ? '更新里程' : '儲存里程'}</Button>
           {editing && (
             <button onClick={reset} className="text-[13px] font-semibold text-ww-sub">取消編輯</button>
           )}
@@ -182,12 +177,12 @@ export default function MileageSheet({
                         {e.log && (
                           <>
                             <button onClick={() => startEditing(e.log)} aria-label="編輯里程"
-                              className="w-[30px] h-[30px] rounded-full bg-ww-seg text-ww-sub
+                              className="h-9 w-9 rounded-xl bg-ww-seg text-ww-sub
                                          flex items-center justify-center shrink-0">
                               <Pencil size={13} strokeWidth={2.6} />
                             </button>
                             <button onClick={() => remove(e.log)} aria-label="刪除里程"
-                              className="w-[30px] h-[30px] rounded-full bg-ww-danger/10 text-ww-danger
+                              className="h-9 w-9 rounded-xl bg-ww-danger/10 text-ww-danger
                                          flex items-center justify-center shrink-0">
                               <Trash2 size={13} strokeWidth={2.6} />
                             </button>
@@ -198,7 +193,7 @@ export default function MileageSheet({
                   );
                 })}
               </Card>
-              <p className="px-1 pt-0.5 text-[11.5px] text-ww-faint">
+              <p className="px-1 pt-0.5 text-[12px] text-ww-sub">
                 來自費用記錄的里程也會列在這裡，需要修改請到該筆費用中編輯。
               </p>
             </>

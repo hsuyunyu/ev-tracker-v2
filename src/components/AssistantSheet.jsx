@@ -1,5 +1,5 @@
 /**
- * WattWise 助理的全畫面對話（2026-11-08，做法同罐罐帳的罐罐助理，見 src/assistant.js）。
+ * WattWise 助理的對話：手機是全畫面，平板從右邊蓋上來，電腦是右邊的一欄（2026-11-08，做法同罐罐帳的罐罐助理，見 src/assistant.js）。
  *
  * 記帳只會變成提案卡片：按「均分」「我個人」「記下」才由 rose-assistant 寫入，不經過模型。
  * 輸入框上方的分攤快速鍵（自動｜不分｜均分）記在這支手機上；選了不分或均分，卡片只剩「記下」。
@@ -47,18 +47,18 @@ function Proposal({ proposal, decision, onDecide }) {
   }[proposal.state];
   const buttons = proposal.choices.length ? proposal.choices.map((choice, index) => [choice.label, `c${index}`]) : [['✅ 記下', 'ok']];
   return (
-    <div className="rounded-ww-inner border border-ww-greenline bg-ww-greenbg p-3">
-      <p className="text-[13.5px] font-semibold text-ww-greentitle">{proposal.title}</p>
-      <p className="mt-1 whitespace-pre-line text-[13.5px] text-ww-ink2">{proposal.preview}</p>
+    <div className="rounded-ww-sm bg-ww-greenbg p-3">
+      <p className="text-[14px] font-semibold text-ww-greentitle">{proposal.title}</p>
+      <p className="mt-1 whitespace-pre-line text-[14px] text-ww-ink2">{proposal.preview}</p>
       <div className="mt-2">
         {done ?? (busy ? <p className="text-[13px] text-ww-sub">處理中…</p> : (
           <div className="flex flex-wrap gap-2">
             {buttons.map(([label, value]) => (
               <button key={value} type="button" onClick={() => onDecide(value)}
-                className="rounded-full bg-ww-brand px-3.5 py-1.5 text-[13.5px] font-semibold text-white active:bg-ww-brandhover">{label}</button>
+                className="min-h-10 rounded-xl bg-ww-brand px-4 text-[14px] font-semibold text-white active:bg-ww-brandhover">{label}</button>
             ))}
             <button type="button" onClick={() => onDecide('no')}
-              className="rounded-full bg-ww-card px-3.5 py-1.5 text-[13.5px] text-ww-ink2">❌ 取消</button>
+              className="min-h-10 rounded-xl bg-ww-card px-4 text-[14px] text-ww-ink2">❌ 取消</button>
           </div>
         ))}
       </div>
@@ -145,10 +145,11 @@ export default function AssistantSheet({ assistant, allowed, onClose }) {
     assistant.decide(requestId, index, value).catch((failure) => setError(`沒有送出：${failure.message}`));
 
   return (
-    <div role="dialog" aria-label="WattWise 助理" className="fixed inset-0 z-50 mx-auto flex max-w-app flex-col bg-ww-bg">
+    <div role="dialog" aria-label="WattWise 助理" className="fixed inset-0 z-40 flex flex-col bg-ww-bg
+      md:left-auto md:w-[400px] md:border-l md:border-ww-line md:shadow-2xl lg:static lg:w-[380px] lg:shrink-0 lg:shadow-none">
       <header className="flex items-center gap-2 px-5 pb-3 pt-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))]">
         <button type="button" aria-label="關閉" onClick={onClose} className="-m-2 p-2 text-ww-sub"><X size={24} /></button>
-        <h2 className="flex-1 text-center text-[17px] font-bold text-ww-ink">WattWise 助理</h2>
+        <h2 className="flex-1 text-center text-[16px] font-medium text-ww-ink">WattWise 助理</h2>
         <button type="button" aria-label="清除對話內容" onClick={clear} disabled={shown.length === 0}
           className="-my-2 -mr-2 flex items-center gap-1 rounded-full px-2 py-2 text-[13px] text-ww-sub disabled:opacity-30">
           <Trash2 size={17} aria-hidden />清除
@@ -187,7 +188,7 @@ export default function AssistantSheet({ assistant, allowed, onClose }) {
           <div className="flex flex-wrap gap-2 pl-10">
             {SUGGESTIONS.map((words) => (
               <button key={words} type="button" onClick={() => send(words)}
-                className="rounded-full border border-ww-line bg-ww-card px-3 py-1.5 text-[13.5px] text-ww-ink2">{words}</button>
+                className="rounded-full border border-ww-line bg-ww-card px-3 py-1.5 text-[14px] text-ww-ink2">{words}</button>
             ))}
           </div>
         )}
@@ -201,11 +202,11 @@ export default function AssistantSheet({ assistant, allowed, onClose }) {
             <span className="mr-0.5 text-ww-sub">分攤</span>
             {SPLITS.map(([value, label]) => (
               <button key={label} type="button" aria-pressed={split === value} onClick={() => pickSplit(value)}
-                className={`rounded-full border px-3 py-1 ${split === value ? 'border-ww-brand bg-ww-greenbg font-semibold text-ww-greentitle' : 'border-ww-line bg-ww-card text-ww-sub'}`}>
+                className={`rounded-full border px-3 py-1 ${split === value ? 'border-ww-ink bg-ww-ink text-ww-bg' : 'border-ww-line bg-ww-card text-ww-sub'}`}>
                 {label}
               </button>
             ))}
-            <span className="ml-1 truncate text-[11.5px] text-ww-faint">{split ? '你講了別的分法照你講的' : '沒講就在卡片上問'}</span>
+            <span className="ml-1 truncate text-[12px] text-ww-sub">{split ? '你講了別的分法照你講的' : '沒講就在卡片上問'}</span>
           </div>
           {photos.length > 0 && (
           <div className="mb-2 flex gap-3 overflow-x-auto pt-2">
@@ -236,7 +237,7 @@ export default function AssistantSheet({ assistant, allowed, onClose }) {
         </div>
       )}
       {zoom && (
-        // 點圖片：整張看 ↔ 放大到螢幕寬、上下捲動（長條收據看得清楚），也可以用兩指縮放。點圖片外面或 ✕ 關掉。
+        // 點圖片：整張看 ↔ 放大到螢幕寬、上下捲動（長條收據看得清楚）。整個網頁鎖住縮放，所以不能用兩指。點圖片外面或 ✕ 關掉。
         <div role="dialog" aria-label="放大的圖" onClick={() => setZoom(null)}
           className={`fixed inset-0 z-[60] overflow-auto bg-black/90 ${zoomWide ? '' : 'flex items-center justify-center p-3'}`}>
           <img src={zoom} alt="放大的圖" onClick={(event) => { event.stopPropagation(); setZoomWide(!zoomWide); }}

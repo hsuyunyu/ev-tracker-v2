@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Delete, AlertTriangle, Info, CalendarDays } from 'lucide-react';
 import { resolveTypes, TypeIcon } from '../typeConfig';
 import { fmtInt, money, trimZero, parseLocal, nowLocal, daysFromToday } from '../format';
-import { Card, Divider, NavButton, Sheet, SheetNav, UserAvatar } from './ui';
+import { Card, Chip, Divider, NavButton, Sheet, SheetNav, UserAvatar } from './ui';
 
 /**
  * 記帳 sheet —— 對應 iOS AddRecordView，2026-11-01 改成和罐罐帳網頁版一樣的操作：
@@ -260,19 +260,19 @@ export default function AddRecordSheet({
   const othersFilledOf = (map, u) => sum(map) - (Number(map[u]) || 0) > 0;
 
   return (
-    <Sheet onClose={onClose} tall>
+    <Sheet onClose={onClose}>
       <SheetNav
         title={isEditing ? '編輯記錄' : '新增記錄'}
         left={<NavButton onClick={onClose}>取消</NavButton>}
         right={<NavButton strong disabled={!canSave || saving} onClick={save}>儲存</NavButton>}
       />
 
-      <div className="px-[22px] pt-1.5 pb-[calc(28px+env(safe-area-inset-bottom))] flex flex-col gap-3.5">
+      <div className="px-5 pt-1.5 pb-[calc(28px+env(safe-area-inset-bottom))] flex flex-col gap-3.5">
         {/* 大金額：點一下打開計算機 */}
         <button type="button" onClick={() => setKpCollapsed(false)} className="w-full flex flex-col items-center py-1.5">
           <span className="flex items-baseline gap-1 max-w-full font-rounded">
             <span className="text-[22px] font-bold text-ww-brand">NT$</span>
-            <span className={`font-extrabold text-ww-ink tabular-nums truncate ${
+            <span className={`font-bold text-ww-ink tabular-nums truncate ${
               costDisplay(expr).length > 11 ? 'text-[30px]' : costDisplay(expr).length > 7 ? 'text-[40px]' : 'text-[50px]'
             } leading-[1.15]`}>
               {costDisplay(expr)}
@@ -281,7 +281,7 @@ export default function AddRecordSheet({
           {hasCalc(expr) ? (
             <span className="text-[15px] font-bold font-rounded text-ww-brand">= {money(cost)}</span>
           ) : kpCollapsed && (
-            <span className="text-[11px] text-ww-faint">點擊編輯金額</span>
+            <span className="text-[12px] text-ww-faint">點擊編輯金額</span>
           )}
         </button>
 
@@ -313,10 +313,10 @@ export default function AddRecordSheet({
             const active = form.type === t.id;
             return (
               <button key={t.id} type="button" onClick={() => set('type', t.id)}
-                className={`shrink-0 inline-flex items-center gap-[5px] px-[13px] py-2 rounded-full border text-[13px] font-semibold ${
+                className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border px-3.5 text-[14px] ${
                   active ? 'text-white border-transparent' : 'bg-ww-card border-ww-line2 text-ww-ink2'}`}
                 style={active ? { backgroundColor: t.color } : undefined}>
-                <TypeIcon icon={t.icon} size={13} />
+                <TypeIcon icon={t.icon} size={15} />
                 {t.label}
               </button>
             );
@@ -324,7 +324,7 @@ export default function AddRecordSheet({
         </div>
 
         {/* 欄位卡 */}
-        <Card border={false}>
+        <Card>
           <div className="py-[13px]">
             <div className="flex items-center">
               <FieldLabel>商家</FieldLabel>
@@ -358,7 +358,7 @@ export default function AddRecordSheet({
               <div className="flex items-center justify-between py-[13px]">
                 <FieldLabel>車輛</FieldLabel>
                 <select value={form.vehicleId} onChange={e => set('vehicleId', e.target.value)}
-                  className="bg-transparent text-right text-[14px] font-semibold text-ww-ink outline-none max-w-[60%]" dir="rtl">
+                  className="bg-transparent text-right text-[15px] text-ww-ink outline-none max-w-[60%]" dir="rtl">
                   <option value="">未指定</option>
                   {vehicles.map(v => <option key={v.id} value={v.id}>{v.name || v.licensePlate}</option>)}
                 </select>
@@ -370,11 +370,11 @@ export default function AddRecordSheet({
         {/* 日期與備註並排 */}
         <div className="grid grid-cols-2 gap-3">
           <label className="block min-w-0">
-            <span className="text-[12px] text-ww-sub">日期</span>
+            <span className="px-1 text-[13px] font-semibold text-ww-sub">日期</span>
             {/* 顯示自己排的文字，真正的日期欄位疊在上面設成透明（iPhone 的日期欄位有最小寬度會撐破版面） */}
-            <span className="relative mt-1 flex h-11 items-center gap-2 rounded-xl bg-ww-card px-3">
+            <span className="relative mt-1 flex h-11 items-center gap-2 rounded-ww-sm bg-ww-card px-3">
               <CalendarDays size={16} className="shrink-0 text-ww-faint" />
-              <span className="truncate text-[14px] font-semibold text-ww-ink">{dateLabel}</span>
+              <span className="truncate text-[15px] text-ww-ink">{dateLabel}</span>
               <input type="date" value={String(form.date).slice(0, 10)} aria-label="選擇日期"
                 onChange={e => pickDate(e.target.value)}
                 onClick={e => { try { e.currentTarget.showPicker?.(); } catch { /* 沒有就算了 */ } }}
@@ -382,10 +382,10 @@ export default function AddRecordSheet({
             </span>
           </label>
           <label className="block min-w-0">
-            <span className="text-[12px] text-ww-sub">備註</span>
+            <span className="px-1 text-[13px] font-semibold text-ww-sub">備註</span>
             <input value={form.note} placeholder="選填" onChange={e => set('note', e.target.value)}
               onFocus={() => setNoteFocused(true)} onBlur={() => setNoteFocused(false)}
-              className="mt-1 h-11 w-full rounded-xl bg-ww-card px-3 text-[14px] font-semibold text-ww-ink outline-none" />
+              className="mt-1 h-11 w-full rounded-ww-sm bg-ww-card px-3 text-[15px] text-ww-ink outline-none" />
           </label>
         </div>
         {noteFocused && noteSug.length > 0 && <Suggestions items={noteSug} onPick={n => set('note', n)} />}
@@ -393,25 +393,25 @@ export default function AddRecordSheet({
         {multi && (
           <>
             {/* 誰付的：點一個人，或「多人付」 */}
-            <Card border={false} className="pb-3">
-              <div className="pt-[11px] pb-2 text-[12px] font-bold text-ww-ink">誰付的</div>
+            <Card className="pb-3">
+              <div className="pt-[11px] pb-2 text-[15px] font-semibold text-ww-ink">誰付的</div>
               <div className="flex flex-wrap gap-2">
                 {members.map(u => (
-                  <ChoiceChip key={u} active={!multiPay && payer === u} onClick={() => { setPayer(u); setMultiPay(false); }}>
+                  <Chip key={u} active={!multiPay && payer === u} onClick={() => { setPayer(u); setMultiPay(false); }}>
                     <UserAvatar name={u} size={20} />{u}
-                  </ChoiceChip>
+                  </Chip>
                 ))}
-                <ChoiceChip active={multiPay} onClick={() => {
+                <Chip active={multiPay} onClick={() => {
                   setMultiPay(true);
                   if (sum(paidAmounts) === 0) setPaidAmounts({ [payer]: cost });
-                }}>多人付</ChoiceChip>
+                }}>多人付</Chip>
               </div>
               {multiPay && (
                 <div className="mt-2">
                   {members.map(u => (
                     <div key={u} className="flex items-center gap-[11px] py-2">
                       <UserAvatar name={u} />
-                      <span className="text-[13.5px] font-semibold text-ww-ink truncate">{u}</span>
+                      <span className="text-[15px] text-ww-ink truncate">{u}</span>
                       <div className="ml-auto flex items-center gap-2 shrink-0">
                         <AmountInput value={Number(paidAmounts[u]) || 0} width={72}
                           remainder={remainderOf(paidAmounts, u)} othersFilled={othersFilledOf(paidAmounts, u)}
@@ -420,7 +420,7 @@ export default function AddRecordSheet({
                     </div>
                   ))}
                   {paidError && <SplitError>{paidError}</SplitError>}
-                  <div className="mt-2 flex items-center gap-1.5 text-[11px] text-ww-sub">
+                  <div className="mt-2 flex items-center gap-1.5 text-[12px] text-ww-sub">
                     <Info size={12} className="text-ww-toll shrink-0" />
                     結算以「付最多的人」為代墊人（與 iOS 相同）
                   </div>
@@ -429,17 +429,17 @@ export default function AddRecordSheet({
             </Card>
 
             {/* 怎麼分 */}
-            <Card border={false} padX={false} className="p-3.5">
-              <div className="pb-2 text-[12px] font-bold text-ww-ink">怎麼分</div>
+            <Card padX={false} className="p-3.5">
+              <div className="pb-2 text-[15px] font-semibold text-ww-ink">怎麼分</div>
               <div className="flex flex-wrap gap-2">
                 {METHODS.map(([key, label]) => (
-                  <ChoiceChip key={key} active={method === key} onClick={() => setMethod(key)}>{label}</ChoiceChip>
+                  <Chip key={key} active={method === key} onClick={() => setMethod(key)}>{label}</Chip>
                 ))}
               </div>
               {method !== 'none' && members.map(u => (
                 <div key={u} className="flex items-center gap-[11px] py-2">
                   <UserAvatar name={u} />
-                  <span className="text-[13.5px] font-semibold text-ww-ink truncate">{u}</span>
+                  <span className="text-[15px] text-ww-ink truncate">{u}</span>
                   <div className="ml-auto flex items-center gap-2 shrink-0">
                     {method === 'equal' && (
                       <input type="checkbox" checked={joined.has(u)} aria-label={`${u} 參與分攤`}
@@ -467,7 +467,7 @@ export default function AddRecordSheet({
                 </div>
               ))}
               {method === 'none' && (
-                <div className="mt-2 text-[11.5px] text-ww-sub">此筆由{multiPay ? '付款的人' : payer}自己負擔，不分攤</div>
+                <div className="mt-2 text-[12px] text-ww-sub">此筆由{multiPay ? '付款的人' : payer}自己負擔，不分攤</div>
               )}
               {splitError && <SplitError>{splitError}</SplitError>}
             </Card>
@@ -479,18 +479,8 @@ export default function AddRecordSheet({
 }
 
 const FieldLabel = ({ children }) => (
-  <span className="w-16 shrink-0 text-[13px] text-ww-sub">{children}</span>
+  <span className="w-20 shrink-0 text-[14px] text-ww-sub">{children}</span>
 );
-
-function ChoiceChip({ active, onClick, children }) {
-  return (
-    <button type="button" onClick={onClick}
-      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] font-semibold ${
-        active ? 'border-ww-brand bg-ww-brand/10 text-ww-brand' : 'border-ww-line2 bg-ww-card text-ww-ink2'}`}>
-      {children}
-    </button>
-  );
-}
 
 /** 以前打過的商家／備註，換行排列，點了帶入。onMouseDown 擋掉，才不會先失去焦點把清單收掉。 */
 function Suggestions({ items, onPick }) {
@@ -499,7 +489,7 @@ function Suggestions({ items, onPick }) {
       {items.map(v => (
         <button key={v} type="button" onMouseDown={e => e.preventDefault()}
           onClick={() => { onPick(v); document.activeElement?.blur(); }}
-          className="px-[11px] py-[5px] rounded-full bg-ww-seg text-[12px] text-ww-ink2">
+          className="rounded-full bg-ww-seg px-3 py-1.5 text-[13px] text-ww-ink2">
           {v}
         </button>
       ))}
@@ -513,7 +503,7 @@ function AmountInput({ value, width, remainder, othersFilled, onChange }) {
     <>
       {value === 0 && othersFilled && remainder > 0 && (
         <button type="button" onClick={() => onChange(remainder)}
-          className="px-2 py-[3px] rounded-full bg-ww-toll text-white text-[10px] font-bold">
+          className="px-2 py-[3px] rounded-full bg-ww-toll text-white text-[12px] font-semibold">
           餘額
         </button>
       )}
@@ -532,7 +522,7 @@ function AmountInput({ value, width, remainder, othersFilled, onChange }) {
 
 function SplitError({ children }) {
   return (
-    <div className="mt-2 flex items-center gap-1.5 text-[11px] font-semibold text-ww-danger">
+    <div className="mt-2 flex items-center gap-1.5 text-[12px] font-semibold text-ww-danger">
       <AlertTriangle size={12} className="shrink-0" />
       {children}
     </div>

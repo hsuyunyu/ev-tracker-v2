@@ -2,7 +2,7 @@
 
 ## 用途
 
-WattWise 電動車費用記帳的網頁版，版面比照 iOS App。
+WattWise 電動車費用記帳的網頁版，版面、間距與元件樣式對齊罐罐帳（`~/Projects/cancan`，2027-01-01 起），配色用 WattWise 自己的。
 
 ## 技術
 

@@ -41,13 +41,6 @@ export function shortDate(str) {
   return `${Number(s.slice(5, 7))}/${Number(s.slice(8, 10))}`;
 }
 
-/** "6/18 (週三)" —— 記錄卡副標 */
-export function shortDateWeekday(str) {
-  const s = String(str || '').slice(0, 10);
-  if (s.length < 10) return s;
-  return `${shortDate(s)} (${WEEKDAYS[parseLocal(s).getDay()]})`;
-}
-
 /** "6月18日 (週三)" —— 記錄頁選定日 chip */
 export function longDateWeekday(str) {
   const d = parseLocal(str);
@@ -69,11 +62,6 @@ export function daysFromToday(str) {
 
 export const isToday = (str) => daysFromToday(str) === 0;
 
-/** 類型的單字圖示（標籤首字），對應 iOS mono() */
-export const monoOf = (type) => {
-  const s = String(type?.label ?? '').trim();
-  return s ? s.charAt(0) : '他';
-};
 
 export const SPLIT_METHOD_LABEL = { equal: '均分', ratio: '比例', amount: '金額' };
 export const splitMethodLabel = (m) => SPLIT_METHOD_LABEL[m] ?? '分攤';

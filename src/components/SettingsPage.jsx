@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
-import { ChevronLeft, PlusCircle, MinusCircle, Zap } from 'lucide-react';
+import {
+  CalendarClock, Car, HandCoins, LogOut, MinusCircle, Plus, PlusCircle, Tags, Ticket, Upload, Users, Zap,
+} from 'lucide-react';
 import { resolveTypes, TypeIcon, SYMBOL_OPTIONS } from '../typeConfig';
 import { fmtInt } from '../format';
 import {
-  Card, DarkAvatar, Divider, NavButton, PageTitle, Section, Segmented,
+  BackHeader, Button, Card, DarkAvatar, Divider, Empty, Group, NavButton, Section, Segmented,
   Sheet, SheetNav, StepButton, TapRow, Toggle, UserAvatar,
 } from './ui';
 
 /**
- * 設定頁 —— 對應 iOS SettingsView 與其子頁（費用類型 / 成員與分攤 / 車輛）。
+ * 設定頁與子頁（費用類型 / 成員與分攤 / 車輛），版面同罐罐帳：帳號卡 → 分組清單（圖示＋標題＋現在的值）。
  */
 
 /** 與 iOS ColorPickerGrid 一致的色盤（WattWise 分類色為前五個） */
@@ -20,7 +22,8 @@ const COLORS = [
 const genId = () => 'type_' + Math.random().toString(36).slice(2, 8);
 
 export default function SettingsPage(props) {
-  const [route, setRoute] = useState(null);   // null | 'types' | 'members' | 'vehicles'
+  const [route, setRouteState] = useState(null);   // null | 'types' | 'members' | 'vehicles'
+  const setRoute = (next) => { setRouteState(next); props.onScrollTop(); };
   const back = () => setRoute(null);
 
   if (route === 'types')    return <TypesPage {...props} onBack={back} />;
@@ -34,7 +37,7 @@ export default function SettingsPage(props) {
 function SettingsHome({
   settings, vehicles, settlements, recurring, balance, displayName, demo, inviteCode,
   defaultVehicleId, appearance, onAppearance,
-  onOpenSettlement, onOpenRecurring, onImportClick, importing, onSignOut, onNavigate,
+  onOpenSettlement, onOpenRecurring, onImportClick, importing, onSignOut, onNavigate, onBack,
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -56,84 +59,56 @@ function SettingsHome({
   const name = demo ? 'Demo 模式' : (displayName || '使用者');
 
   return (
-    <div className="flex flex-col gap-[18px]">
-      <PageTitle>設定</PageTitle>
-
-      {/* 帳號卡 */}
-      <Card radius={20} padX={false} className="p-4 flex items-center gap-3.5">
-        <DarkAvatar initial={demo ? 'D' : name.trim().charAt(0).toUpperCase()} size={52} fontSize={19} />
-        <div className="min-w-0">
-          <div className="text-[16px] font-bold text-ww-ink truncate">{name}</div>
-          <div className="mt-[3px] text-[12px] text-ww-sub">
-            {demo ? '示範帳號，資料不會儲存' : '已透過 Google 登入'}
+    <div>
+      <BackHeader title="設定" onBack={onBack} />
+      <div className="space-y-4">
+        {/* 帳號卡 */}
+        <div className="flex items-center gap-3.5 rounded-[22px] bg-ww-card px-4 py-3.5">
+          <DarkAvatar initial={demo ? 'D' : name.trim().charAt(0).toUpperCase()} size={48} fontSize={18} />
+          <div className="min-w-0">
+            <div className="truncate text-[18px] font-bold text-ww-ink">{name}</div>
+            <div className="text-[12px] text-ww-sub">{demo ? '示範帳號，資料不會儲存' : '已透過 Google 登入'}</div>
           </div>
         </div>
-      </Card>
 
-      {!demo && (
-        <Section title="家庭帳本" radius={20} gap={8}>
-          <TapRow label="邀請碼" chevron={false} onClick={copyInvite}
-            value={copied ? '已複製' : (inviteCode ? `${inviteCode} · 複製` : '—')}
-            valueClass="text-ww-brand font-bold tracking-[0.08em]" />
-          <Divider />
-          <TapRow label="成員" value={realUsers.join('、') || '—'} onClick={() => onNavigate('members')} />
-        </Section>
-      )}
+        <Group title="帳本">
+          <TapRow icon={Users} label="成員與分攤" onClick={() => onNavigate('members')}
+            value={`${realUsers.join('、') || '還沒有成員'}${settings.defaultSplitEnabled ? '・已設預設分攤' : ''}`} />
+          {!demo && (
+            <TapRow icon={Ticket} label="邀請碼" chevron={false} onClick={copyInvite}
+              value={copied ? '已複製' : (inviteCode ? `${inviteCode}・點一下複製` : '—')} />
+          )}
+          <TapRow icon={HandCoins} label="結算" onClick={onOpenSettlement}
+            value={`${balance ? `待結清 NT$ ${fmtInt(balance.amount)}` : '已結清'}・結算過 ${settlements.length} 次`}
+            valueClass={balance ? 'text-ww-danger' : undefined} />
+        </Group>
 
-      <Section title="結算" radius={20} gap={8}>
-        <TapRow label="結算清單" onClick={onOpenSettlement}
-          value={balance ? `待結清 NT$${fmtInt(balance.amount)}` : '已結清'}
-          valueClass={balance ? 'text-ww-danger' : 'text-ww-sub'} />
-        <Divider />
-        <TapRow label="結帳記錄" value={`${settlements.length} 筆`} onClick={onOpenSettlement} />
-      </Section>
+        <Group title="記帳">
+          <TapRow icon={Car} label="車輛" value={vehicleValue} onClick={() => onNavigate('vehicles')} />
+          <TapRow icon={CalendarClock} label="週期項目" value={`${recurring.length} 項`} onClick={onOpenRecurring} />
+          <TapRow icon={Tags} label="費用類型" value={`${resolveTypes(settings.definedTypes).length} 種`}
+            onClick={() => onNavigate('types')} />
+        </Group>
 
-      <Section title="車輛與週期" radius={20} gap={8}>
-        <TapRow label="車輛" value={vehicleValue} onClick={() => onNavigate('vehicles')} />
-        <Divider />
-        <TapRow label="週期項目" value={`${recurring.length} 項`} onClick={onOpenRecurring} />
-        <Divider />
-        <TapRow label="費用類型" value={`${resolveTypes(settings.definedTypes).length} 種`}
-          onClick={() => onNavigate('types')} />
-        <Divider />
-        <TapRow label="成員與分攤" onClick={() => onNavigate('members')}
-          value={`${realUsers.length} 位成員${settings.defaultSplitEnabled ? '・已設分攤' : ''}`} />
-      </Section>
+        <Group title="這支裝置">
+          <div className="flex min-h-[58px] items-center justify-between px-3.5">
+            <span className="text-[15px] font-medium text-ww-ink">外觀</span>
+            <Segmented options={[['light', '淺色'], ['dark', '深色'], ['system', '跟系統']]}
+              value={appearance} onChange={onAppearance} />
+          </div>
+        </Group>
 
-      <Section title="偏好" radius={20} gap={8}>
-        <div className="flex items-center justify-between py-[9px]">
-          <span className="text-[14px] text-ww-ink">外觀</span>
-          <Segmented options={[['light', '淺'], ['dark', '深'], ['system', '系統']]}
-            value={appearance} onChange={onAppearance} />
-        </div>
-      </Section>
+        {!demo && (
+          <Group title="資料" footnote="與 WattWise App 共用同一本帳本，所有記錄即時同步。">
+            <TapRow icon={Upload} label="匯入備份" value={importing ? '匯入中…' : 'JSON 檔'} onClick={onImportClick} />
+          </Group>
+        )}
 
-      {!demo && (
-        <Section title="網頁版" radius={20} gap={8}
-          footnote="與 WattWise App 共用同一本帳本，所有記錄即時同步。">
-          <TapRow label="匯入備份（JSON）" value={importing ? '匯入中…' : ''} onClick={onImportClick} />
-        </Section>
-      )}
-
-      <button onClick={onSignOut}
-        className="py-[15px] rounded-ww-sm bg-ww-card border border-ww-line text-ww-danger
-                   text-[14px] font-bold active:opacity-70">
-        {demo ? '離開 Demo' : '登出'}
-      </button>
-    </div>
-  );
-}
-
-// MARK: - 子頁共用導覽列（對應 NavigationStack push）
-
-function SubNav({ title, onBack, right }) {
-  return (
-    <div className="grid grid-cols-[1fr_auto_1fr] items-center pt-2 pb-3">
-      <button onClick={onBack} className="justify-self-start flex items-center text-ww-brand text-[15px] font-medium">
-        <ChevronLeft size={20} strokeWidth={2.6} className="-ml-1.5" /> 設定
-      </button>
-      <h1 className="text-[16px] font-bold text-ww-ink">{title}</h1>
-      <div className="justify-self-end">{right}</div>
+        <button type="button" onClick={onSignOut}
+          className="flex min-h-12 w-full items-center justify-center gap-2 text-[15px] text-ww-danger active:opacity-70">
+          <LogOut size={18} aria-hidden />{demo ? '離開 Demo' : '登出'}
+        </button>
+      </div>
     </div>
   );
 }
@@ -162,13 +137,12 @@ function TypesPage({ settings, records, onUpdateTypes, onDeleteType, onBack }) {
 
   return (
     <div>
-      <SubNav title="費用類型" onBack={onBack} right={
-        <button onClick={() => setEditing('new')} aria-label="新增費用類型" className="text-ww-brand">
-          <PlusCircle size={24} fill="currentColor" stroke="rgb(var(--ww-bg))" />
-        </button>
+      <BackHeader title="費用類型" onBack={onBack} wideBack right={
+        <button type="button" onClick={() => setEditing('new')} aria-label="新增費用類型"
+          className="flex h-10 w-10 items-center justify-center rounded-xl bg-ww-seg text-ww-ink2 active:opacity-70"><Plus size={20} /></button>
       } />
 
-      <Card radius={18}>
+      <Card>
         {types.map((t, i) => (
           <React.Fragment key={t.id}>
             {i > 0 && <Divider />}
@@ -178,7 +152,7 @@ function TypesPage({ settings, records, onUpdateTypes, onDeleteType, onBack }) {
                 style={{ backgroundColor: t.color + '26', color: t.color }}>
                 <TypeIcon icon={t.icon} size={16} />
               </span>
-              <span className="text-[14px] font-semibold text-ww-ink truncate">{t.label}</span>
+              <span className="text-[15px] font-medium text-ww-ink truncate">{t.label}</span>
               <span className="ml-auto flex items-center gap-2.5 shrink-0">
                 {t.protected && (
                   <span className="px-[7px] py-0.5 rounded-full bg-ww-seg text-ww-sub text-[10px] font-semibold">
@@ -207,7 +181,7 @@ function EditTypeSheet({ type, onClose, onSave, onDelete }) {
   const valid = label.trim().length > 0;
 
   return (
-    <Sheet onClose={onClose} tall>
+    <Sheet onClose={onClose}>
       <SheetNav
         title={type ? '編輯費用類型' : '新增費用類型'}
         left={<NavButton onClick={onClose}>取消</NavButton>}
@@ -218,7 +192,7 @@ function EditTypeSheet({ type, onClose, onSave, onDelete }) {
         }
       />
 
-      <div className="px-[22px] pt-2 pb-[calc(28px+env(safe-area-inset-bottom))] flex flex-col gap-[18px]">
+      <div className="px-5 pt-2 pb-[calc(28px+env(safe-area-inset-bottom))] flex flex-col gap-[18px]">
         {/* 即時預覽 */}
         <Card className="py-[22px] flex justify-center">
           <span className="inline-flex items-center gap-1.5 px-[11px] py-1 rounded-full text-[16px] font-medium"
@@ -267,11 +241,7 @@ function EditTypeSheet({ type, onClose, onSave, onDelete }) {
         </Section>
 
         {type && !type.protected && (
-          <button onClick={onDelete}
-            className="py-[15px] rounded-ww-inner bg-ww-card border border-ww-line
-                       text-ww-danger text-[14px] font-bold active:opacity-70">
-            刪除此費用類型
-          </button>
+          <Button variant="danger" onClick={onDelete}>刪除這個費用類型</Button>
         )}
       </div>
     </Sheet>
@@ -320,14 +290,14 @@ function MembersPage({ settings, onUpdateUsers, onSaveSettings, onBack }) {
 
   return (
     <div className="flex flex-col gap-[18px]">
-      <div className="-mb-3"><SubNav title="成員與分攤" onBack={onBack} /></div>
+      <div className="-mb-3"><BackHeader title="成員與分攤" onBack={onBack} wideBack /></div>
 
       <Section title="成員列表">
         {members.map(u => (
           <React.Fragment key={u}>
             <div className="flex items-center gap-[13px] py-[11px]">
               <UserAvatar name={u} size={32} />
-              <span className="text-[14px] font-semibold text-ww-ink truncate">{u}</span>
+              <span className="text-[15px] font-medium text-ww-ink truncate">{u}</span>
               <button onClick={() => removeUser(u)} aria-label={`刪除成員 ${u}`} className="ml-auto text-ww-line2">
                 <MinusCircle size={20} fill="currentColor" stroke="rgb(var(--ww-card))" />
               </button>
@@ -349,8 +319,8 @@ function MembersPage({ settings, onUpdateUsers, onSaveSettings, onBack }) {
       <Section title="預設均分" footnote="啟用後新增費用記錄會自動套用此分攤規則，也可個別覆蓋。">
         <div className="flex items-center justify-between gap-3 py-[13px]">
           <div>
-            <div className="text-[14px] font-semibold text-ww-ink">啟用預設分攤</div>
-            <div className="mt-0.5 text-[11px] text-ww-sub">新增費用開啟分攤時自動套用</div>
+            <div className="text-[15px] font-medium text-ww-ink">啟用預設分攤</div>
+            <div className="mt-0.5 text-[12px] text-ww-sub">新增費用開啟分攤時自動套用</div>
           </div>
           <Toggle on={enabled} label="啟用預設分攤" onChange={v => saveRules({ defaultSplitEnabled: v })} />
         </div>
@@ -371,15 +341,15 @@ function MembersPage({ settings, onUpdateUsers, onSaveSettings, onBack }) {
             {members.map(u => (
               <div key={u} className="flex items-center gap-3 py-2.5">
                 <UserAvatar name={u} />
-                <span className="text-[14px] font-semibold text-ww-ink truncate">{u}</span>
+                <span className="text-[15px] font-medium text-ww-ink truncate">{u}</span>
                 {method === 'equal' ? (
-                  <span className="ml-auto text-[14px] font-extrabold font-rounded text-ww-sub tabular-nums">
+                  <span className="ml-auto text-[14px] font-semibold text-ww-sub tabular-nums">
                     {Math.round(100 / count)}%
                   </span>
                 ) : (
                   <div className="ml-auto flex items-center gap-2.5 shrink-0">
                     <StepButton onClick={() => adjust(u, -0.05)}>−</StepButton>
-                    <span className="w-[54px] text-center text-[16px] font-extrabold font-rounded text-ww-ink tabular-nums">
+                    <span className="w-[54px] text-center text-[16px] font-semibold text-ww-ink tabular-nums">
                       {Math.round(ratioOf(u) * 100)}%
                     </span>
                     <StepButton onClick={() => adjust(u, 0.05)}>+</StepButton>
@@ -390,7 +360,7 @@ function MembersPage({ settings, onUpdateUsers, onSaveSettings, onBack }) {
             {method === 'ratio' && members.length > 0 && (
               <div className="flex items-center justify-between py-2.5">
                 <span className="text-[13px] font-semibold text-ww-ink">合計</span>
-                <span className={`text-[14px] font-extrabold font-rounded tabular-nums ${
+                <span className={`text-[14px] font-semibold tabular-nums ${
                   ratioValid ? 'text-ww-brand' : 'text-ww-danger'
                 }`}>
                   {Math.round(ratioTotal * 100)}%
@@ -409,17 +379,13 @@ function MembersPage({ settings, onUpdateUsers, onSaveSettings, onBack }) {
 function VehiclesPage({ vehicles, defaultVehicleId, onBack }) {
   return (
     <div>
-      <SubNav title="車輛管理" onBack={onBack} />
+      <BackHeader title="車輛" onBack={onBack} wideBack />
 
       {vehicles.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 pt-14 text-center">
-          <Zap size={40} className="text-ww-faint" />
-          <div className="text-[17px] font-bold text-ww-ink">尚無車輛</div>
-          <div className="text-[13px] text-ww-sub">請在 WattWise App 新增您的電動車</div>
-        </div>
+        <Empty icon={Zap} title="還沒有車輛">請在 WattWise App 新增你的電動車。</Empty>
       ) : (
         <>
-          <Card radius={18}>
+          <Card>
             {vehicles.map((v, i) => (
               <React.Fragment key={v.id}>
                 {i > 0 && <Divider />}
@@ -447,7 +413,7 @@ function VehiclesPage({ vehicles, defaultVehicleId, onBack }) {
               </React.Fragment>
             ))}
           </Card>
-          <p className="px-1 pt-2 text-[11.5px] text-ww-faint">
+          <p className="px-1 pt-2 text-[12px] text-ww-sub">
             車輛的新增、編輯與預設車輛設定請在 WattWise App 進行。
           </p>
         </>

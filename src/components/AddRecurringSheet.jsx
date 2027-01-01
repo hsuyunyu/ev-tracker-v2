@@ -4,7 +4,7 @@ import { normalizeDue } from '../recurring';
 import { todayLocal } from '../split';
 import { fullDate, parseLocal, ymd, trimZero } from '../format';
 import {
-  Card, Divider, NavButton, SectionLabel, Segmented, Sheet, SheetNav, StepButton, Toggle,
+  Button, Card, Divider, NavButton, SectionLabel, Segmented, Sheet, SheetNav, StepButton, Toggle,
 } from './ui';
 
 /**
@@ -81,21 +81,21 @@ export default function AddRecurringSheet({
   };
 
   return (
-    <Sheet onClose={onClose} tall>
+    <Sheet onClose={onClose}>
       <SheetNav
         title={isEditing ? '編輯週期項目' : '新增週期項目'}
         left={<NavButton onClick={onClose}>取消</NavButton>}
         right={<NavButton strong disabled={cost <= 0 || saving} onClick={save}>儲存</NavButton>}
       />
 
-      <div className="px-[22px] pt-2 pb-[calc(28px+env(safe-area-inset-bottom))] flex flex-col gap-[18px]">
+      <div className="px-5 pt-2 pb-[calc(28px+env(safe-area-inset-bottom))] flex flex-col gap-[18px]">
         {/* 類型 chips：換行排列，不做橫向捲動（手機上左右滑的手感很怪） */}
         <div className="flex flex-wrap gap-2">
           {types.map(t => {
             const active = form.type === t.id;
             return (
               <button key={t.id} type="button" onClick={() => set('type', t.id)}
-                className={`shrink-0 px-3.5 py-2 rounded-full border text-[13px] font-semibold ${
+                className={`min-h-9 shrink-0 rounded-full border px-3.5 text-[14px] ${
                   active ? 'text-white border-transparent' : 'bg-ww-card border-ww-line2 text-ww-ink2'
                 }`}
                 style={active ? { backgroundColor: t.color } : undefined}>
@@ -108,24 +108,24 @@ export default function AddRecurringSheet({
         <Group title="基本資訊">
           <Card>
             <div className="flex items-center py-[13px]">
-              <span className="w-[74px] shrink-0 text-[13px] text-ww-sub">商家/地點</span>
+              <span className="w-[74px] shrink-0 text-[14px] text-ww-sub">商家/地點</span>
               <input value={form.vendor} onChange={e => set('vendor', e.target.value)}
                 placeholder="例：國泰產險" className="ww-plain-input" />
             </div>
             <Divider />
             <div className="flex items-center py-[13px]">
-              <span className="w-[74px] shrink-0 text-[13px] text-ww-sub">金額</span>
+              <span className="w-[74px] shrink-0 text-[14px] text-ww-sub">金額</span>
               <span className="ml-auto text-[14px] font-bold text-ww-brand">NT$</span>
               <input
                 inputMode="decimal" placeholder="0" value={form.cost}
                 onChange={e => set('cost', e.target.value.replace(/[^0-9.]/g, ''))}
-                className="w-[120px] bg-transparent text-right text-[18px] font-extrabold text-ww-ink
+                className="ww-big w-[120px] bg-transparent text-right text-[18px] font-bold text-ww-ink
                            outline-none tabular-nums"
               />
             </div>
             <Divider />
             <div className="flex items-center justify-between gap-3 py-[13px]">
-              <span className="w-[74px] shrink-0 text-[13px] text-ww-sub">成員</span>
+              <span className="w-[74px] shrink-0 text-[14px] text-ww-sub">成員</span>
               <div className="ww-noscroll overflow-x-auto">
                 <Segmented options={members.map(u => [u, u])} value={form.user}
                   onChange={v => set('user', v)} padX={10} />
@@ -147,7 +147,7 @@ export default function AddRecurringSheet({
                 <Row label="每隔">
                   <div className="flex items-center gap-3">
                     <StepButton onClick={() => set('customMonths', Math.max(1, form.customMonths - 1))}>−</StepButton>
-                    <span className="w-[70px] text-center text-[15px] font-extrabold text-ww-ink tabular-nums">
+                    <span className="w-[70px] text-center text-[15px] font-semibold text-ww-ink tabular-nums">
                       {form.customMonths} 個月
                     </span>
                     <StepButton onClick={() => set('customMonths', Math.min(36, form.customMonths + 1))}>+</StepButton>
@@ -159,7 +159,7 @@ export default function AddRecurringSheet({
             <Divider />
             <div className="py-[13px] flex flex-col gap-[11px]">
               <div className="flex items-center justify-between">
-                <span className="text-[13px] font-semibold text-ww-ink">下次到期</span>
+                <span className="text-[15px] text-ww-ink">下次到期</span>
                 <div className="flex items-center gap-3">
                   <button type="button" onClick={() => shiftDue({ days: -1 })} aria-label="前一天"
                     className="text-[16px] font-bold text-ww-faint px-1">‹</button>
@@ -200,16 +200,12 @@ export default function AddRecurringSheet({
         <Group title="備註（選填）">
           <Card>
             <input value={form.note} onChange={e => set('note', e.target.value)} placeholder="輸入備註"
-              className="w-full py-3.5 bg-transparent text-[14px] font-semibold text-ww-ink outline-none" />
+              className="w-full py-3.5 bg-transparent text-[15px] text-ww-ink outline-none" />
           </Card>
         </Group>
 
         {isEditing && (
-          <button onClick={onDelete}
-            className="py-[15px] rounded-ww-inner bg-ww-card border border-ww-line
-                       text-ww-danger text-[14px] font-bold active:opacity-70">
-            刪除此週期項目
-          </button>
+          <Button variant="danger" onClick={onDelete}>刪除這個週期項目</Button>
         )}
       </div>
     </Sheet>
@@ -229,8 +225,8 @@ function Row({ label, hint, children }) {
   return (
     <div className="flex items-center justify-between gap-3 py-[13px]">
       <div className="min-w-0">
-        <div className="text-[13px] font-semibold text-ww-ink">{label}</div>
-        {hint && <div className="mt-0.5 text-[11px] text-ww-sub leading-snug">{hint}</div>}
+        <div className="text-[15px] text-ww-ink">{label}</div>
+        {hint && <div className="mt-0.5 text-[12px] text-ww-sub leading-snug">{hint}</div>}
       </div>
       <div className="shrink-0">{children}</div>
     </div>
